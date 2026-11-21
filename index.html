@@ -680,7 +680,13 @@
       </div>
     </div>
 
-    <div class="section-title">☁️ Google Drive Backup</div>
+    <div class="section-title">🧹 பழைய Data நீக்கு</div>
+      <div class="empty" style="background:#fff;border:1px solid var(--line,#ddd);border-radius:14px;padding:14px;text-align:left">
+        <div style="font-size:13px;margin-bottom:10px">Active (ஓடிக்கொண்டிருக்கும்) Rentals மட்டும் இருக்கும். Returned Rentals, Expenses, Maintenance, Challans எல்லாம் நீக்கப்படும் (Reports தானாகவே காலியாகும்). Bikes, Settings, Invoice எண் அப்படியே இருக்கும். நீக்கும் முன் Backup file தானாக download ஆகும்.</div>
+        <button class="btn btn-danger btn-block" onclick="cleanOldData()">🧹 Active தவிர மற்றவற்றை நீக்கு</button>
+      </div>
+
+      <div class="section-title">☁️ Google Drive Backup</div>
     <div class="empty" style="background:#fff;border-style:solid;">
       <span class="big">☁️</span>
       <div id="gdLast" style="font-size:12.5px;"></div>
@@ -3433,6 +3439,32 @@ function bikeBackupData(){
     challanChecks: loadChallanChecks()
   };
 }
+// Active Rentals தவிர மற்ற எல்லா data-வையும் நீக்கும். Bikes, Settings, Invoice counter தொடப்படாது.
+function cleanOldData(){
+  const rentals = loadRentals();
+  const keep = rentals.filter(r => r.status === 'active');
+  const nRet = rentals.length - keep.length;
+  const nExp = loadExpenses().length, nMaint = loadMaintList().length, nCh = loadChallans().length, nChk = Object.keys(loadChallanChecks()).length;
+  if(!nRet && !nExp && !nMaint && !nCh && !nChk){ alert('நீக்க வேண்டிய பழைய data எதுவும் இல்லை.'); return; }
+  const msg = 'இவை நிரந்தரமாக நீக்கப்படும்:\n\n'
+    + '• Returned Rentals: ' + nRet + '\n'
+    + '• Expenses: ' + nExp + '\n'
+    + '• Maintenance: ' + nMaint + '\n'
+    + '• Challans: ' + nCh + '\n\n'
+    + 'இவை இருக்கும்:\n• Active Rentals: ' + keep.length + '\n• எல்லா Bikes, Settings, Invoice எண்\n\n'
+    + 'முதலில் Backup file download ஆகும். தொடரவா?';
+  if(!confirm(msg)) return;
+  try{ downloadBackup('before-clean'); }catch(e){ alert('Backup download ஆகவில்லை. நீக்கம் நிறுத்தப்பட்டது.'); return; }
+  if(!confirm('இறுதி உறுதி: Backup file download ஆகிவிட்டதா? இப்போது பழைய data நீக்கவா?')) return;
+  saveRentals(keep, true);
+  saveExpenses([], true);
+  saveMaintList([], true);
+  saveChallans([]);
+  saveChallanChecks({});
+  alert('✅ முடிந்தது. Active Rentals ' + keep.length + ' மட்டும் உள்ளன.');
+  try{ render(); }catch(e){ location.reload(); }
+}
+
 function downloadBackup(tag){
   const data = bikeBackupData();
   const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
