@@ -553,6 +553,7 @@
       <button class="btn btn-primary btn-block" onclick="openModal()">+ Add New Bike</button>
     </div>
     <div class="bike-list" id="bikeList"></div>
+    <div id="soldBikesBox" style="margin-top:18px"></div>
   </section>
 
   <!-- RENTALS -->
@@ -1507,10 +1508,10 @@ document.getElementById('maintSearchInput').addEventListener('input', render);
 document.getElementById('customerSearchInput').addEventListener('input', render);
 
 function statusLabel(s){
-  return {available:'Available', rented:'Rented Out', service:'In Service'}[s] || s;
+  return {available:'Available', rented:'Rented Out', service:'In Service', sold:'Sold'}[s] || s;
 }
 function statusClass(s){
-  return {available:'status-available', rented:'status-rented', service:'status-service'}[s] || '';
+  return {available:'status-available', rented:'status-rented', service:'status-service', sold:'status-service'}[s] || '';
 }
 
 function netRentalIncome(r){
@@ -1529,7 +1530,8 @@ function render(){
   bikes = loadBikes();
 
   // dashboard stats
-  document.getElementById('statTotal').textContent = bikes.length;
+  const liveBikes = bikes.filter(b=>b.status!=='sold');
+  document.getElementById('statTotal').textContent = liveBikes.length;
   document.getElementById('statAvail').textContent = bikes.filter(b=>b.status==='available').length;
 
   // long pending rentals (30+ days, unreturned)
@@ -1562,19 +1564,20 @@ function render(){
     : '';
 
   // recent list (last 3 added)
-  const recent = [...bikes].slice(-3).reverse();
+  const recent = [...liveBikes].slice(-3).reverse();
   document.getElementById('recentList').innerHTML = recent.length
     ? recent.map(bikeCardHTML).join('')
     : `<div class="empty"><span class="big">🏍️</span>No bikes added yet</div>`;
 
   // bike list w/ search
   const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
-  const filtered = bikes.filter(b =>
+  const filtered = liveBikes.filter(b =>
     b.name.toLowerCase().includes(q) || b.plate.toLowerCase().includes(q)
   );
   document.getElementById('bikeList').innerHTML = filtered.length
     ? filtered.map(bikeCardHTML).join('')
     : `<div class="empty"><span class="big">🔍</span>No bikes found</div>`;
+  renderSoldBikes();
 
   // rentals
   const rentals = loadRentals();
@@ -1964,7 +1967,7 @@ function render(){
     : `<div class="empty"><span class="big">👥</span>No customers found</div>`;
 
   // backup counts
-  document.getElementById('bkBikes').textContent = bikes.length;
+  document.getElementById('bkBikes').textContent = bikes.length;   // Backup-ல் Sold Bikes-உம் சேரும்
   document.getElementById('bkRentals').textContent = loadRentals().length;
   document.getElementById('bkExpenses').textContent = loadExpenses().length;
   document.getElementById('bkMaint').textContent = loadMaintList().length;
@@ -2212,6 +2215,7 @@ function bikeCardHTML(b){
     </div>
     <div class="bike-actions">
       <button class="btn btn-outline btn-sm" onclick="editBike(${b.id})">Edit</button>
+      <button class="btn btn-outline btn-sm" onclick="openSoldModal(${b.id})">💸 Sold</button>
       <button class="btn btn-danger btn-sm" onclick="deleteBike(${b.id})">Delete</button>
     </div>
   </div>`;
@@ -2311,6 +2315,57 @@ function saveBike(){
   saveBikes(list);
   closeModal();
   document.getElementById('searchInput').value = '';
+  render();
+}
+
+// ---- SOLD BIKES (விற்ற Bikes) ----
+const SOLD_OPEN_KEY='massBikeV4_soldOpen';
+function renderSoldBikes(){
+  const box=document.getElementById('soldBikesBox'); if(!box) return;
+  const sold=loadBikes().filter(b=>b.status==='sold').sort((a,b)=>String(b.soldDate||'').localeCompare(String(a.soldDate||'')));
+  if(!sold.length){ box.innerHTML=''; return; }
+  const open=localStorage.getItem(SOLD_OPEN_KEY)==='1';
+  box.innerHTML=`<div class="section-title" style="cursor:pointer" onclick="toggleSoldList()">💸 Sold Bikes (${sold.length}) ${open?'▲':'▼'}</div>`
+    + (open ? sold.map(b=>`<div class="bike-card"><div class="bike-left"><div class="bike-icon">💸</div><div class="bike-info">
+        <div class="name">${escapeHTML(b.name)}</div><div class="plate-no">${escapeHTML(b.plate)}</div>
+        <div class="meta">Sold: ${escapeHTML(String(b.soldDate||'-'))}${b.soldAmount?' · ₹'+escapeHTML(String(b.soldAmount)):''}${b.soldNote?' · '+escapeHTML(b.soldNote):''}</div></div></div>
+        <div class="bike-actions"><button class="btn btn-outline btn-sm" onclick="undoBikeSold(${b.id})">↩️ Undo</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteBike(${b.id})">Delete</button></div></div>`).join('') : '');
+}
+function toggleSoldList(){ try{ localStorage.setItem(SOLD_OPEN_KEY, localStorage.getItem(SOLD_OPEN_KEY)==='1'?'0':'1'); }catch(e){} renderSoldBikes(); }
+function closeSoldModal(){ const o=document.getElementById('soldModal'); if(o) o.remove(); }
+function openSoldModal(id){
+  const bike=loadBikes().find(b=>b.id===id); if(!bike) return;
+  if(loadRentals().some(r=>r.bikeId===id && r.status==='active')){
+    alert('⚠️ இந்த பைக் இப்போ வாடகைக்கு போய் இருக்கு! முதலில் Return செய்யுங்கள்.\n\n⚠️ This bike has an active rental. Return it first.'); return;
+  }
+  closeSoldModal();
+  const o=document.createElement('div'); o.id='soldModal';
+  o.style.cssText='position:fixed;inset:0;z-index:300;background:#0008;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto';
+  o.innerHTML='<div style="background:#fff;border-radius:16px;padding:18px;width:100%;max-width:380px;box-shadow:0 8px 30px #0005">'
+    +'<b style="font-size:17px">💸 '+escapeHTML(bike.name)+' ('+escapeHTML(bike.plate)+') — Sold</b>'
+    +'<label style="display:block;margin-top:12px">விற்ற தேதி</label><input type="date" id="sdDate" value="'+todayStr()+'" style="width:100%">'
+    +'<label style="display:block;margin-top:10px">விற்ற தொகை ₹ (விருப்பம்)</label><input type="number" inputmode="decimal" id="sdAmt" style="width:100%">'
+    +'<label style="display:block;margin-top:10px">வாங்கியவர் / குறிப்பு (விருப்பம்)</label><input type="text" id="sdNote" style="width:100%">'
+    +'<small style="display:block;margin:10px 0">இந்த Bike Rentals பட்டியலிலிருந்து மறையும். பழைய பதிவுகள் அப்படியே இருக்கும். தேவைப்பட்டால் Undo செய்யலாம்.</small>'
+    +'<div style="display:flex;gap:8px"><button class="btn btn-primary" style="flex:1" onclick="saveBikeSold('+id+')">✅ Sold என்று குறி</button><button class="btn btn-outline" style="flex:1" onclick="closeSoldModal()">Cancel</button></div></div>';
+  document.body.appendChild(o);
+}
+function saveBikeSold(id){
+  const d=(document.getElementById('sdDate')||{}).value;
+  if(!d){ alert('விற்ற தேதியைத் தேர்ந்தெடுக்கவும்.'); return; }
+  const amt=parseFloat((document.getElementById('sdAmt')||{}).value)||0;
+  const note=((document.getElementById('sdNote')||{}).value||'').trim();
+  const list=loadBikes();
+  const bike=list.find(b=>b.id===id); if(!bike) return;
+  if(loadRentals().some(r=>r.bikeId===id && r.status==='active')){ alert('Active rental உள்ளது.'); return; }
+  saveBikes(list.map(b=>b.id===id ? {...b, status:'sold', soldDate:d, soldAmount:amt, soldNote:note} : b));
+  closeSoldModal(); render();
+}
+function undoBikeSold(id){
+  const b=loadBikes().find(x=>x.id===id); if(!b) return;
+  if(!confirm(b.name+' ('+b.plate+') — Sold குறியை நீக்கி மீண்டும் Available ஆக்கவா?')) return;
+  saveBikes(loadBikes().map(x=>{ if(x.id!==id) return x; const y={...x, status:'available'}; delete y.soldDate; delete y.soldAmount; delete y.soldNote; return y; }));
   render();
 }
 
@@ -2570,7 +2625,7 @@ function openExpenseModal(){
   const bikes = loadBikes();
   const sel = document.getElementById('eBike');
   sel.innerHTML = '<option value="">— General —</option>' +
-    bikes.map(b=>`<option value="${b.id}">${escapeHTML(b.name)} (${escapeHTML(b.plate)})</option>`).join('');
+    bikes.filter(b=>b.status!=='sold').map(b=>`<option value="${b.id}">${escapeHTML(b.name)} (${escapeHTML(b.plate)})</option>`).join('');
   document.getElementById('eCategory').value = 'Fuel';
   document.getElementById('eAmount').value = '';
   document.getElementById('eDate').value = todayStr();
@@ -2585,7 +2640,7 @@ function editExpense(id){
   const bikes = loadBikes();
   const sel = document.getElementById('eBike');
   sel.innerHTML = '<option value="">— General —</option>' +
-    bikes.map(b=>`<option value="${b.id}">${escapeHTML(b.name)} (${escapeHTML(b.plate)})</option>`).join('');
+    bikes.filter(b=>b.status!=='sold').map(b=>`<option value="${b.id}">${escapeHTML(b.name)} (${escapeHTML(b.plate)})</option>`).join('');
   sel.value = e.bikeId || '';
   document.getElementById('eCategory').value = e.category;
   document.getElementById('eAmount').value = e.amount;
@@ -2636,7 +2691,7 @@ function openMaintModal(){
   const bikes = loadBikes();
   if(bikes.length === 0){ alert('Please add a bike first'); return; }
   const sel = document.getElementById('mBike');
-  sel.innerHTML = bikes.map(b=>`<option value="${b.id}">${escapeHTML(b.name)} (${escapeHTML(b.plate)})</option>`).join('');
+  sel.innerHTML = bikes.filter(b=>b.status!=='sold').map(b=>`<option value="${b.id}">${escapeHTML(b.name)} (${escapeHTML(b.plate)})</option>`).join('');
   document.getElementById('mType').value = 'Engine Oil';
   document.getElementById('mDate').value = todayStr();
   document.getElementById('mCost').value = '';
@@ -2651,7 +2706,7 @@ function editMaint(id){
   document.getElementById('editMaintId').value = m.id;
   const bikes = loadBikes();
   const sel = document.getElementById('mBike');
-  sel.innerHTML = bikes.map(b=>`<option value="${b.id}">${escapeHTML(b.name)} (${escapeHTML(b.plate)})</option>`).join('');
+  sel.innerHTML = bikes.filter(b=>b.status!=='sold').map(b=>`<option value="${b.id}">${escapeHTML(b.name)} (${escapeHTML(b.plate)})</option>`).join('');
   sel.value = m.bikeId;
   document.getElementById('mType').value = m.type;
   document.getElementById('mDate').value = m.date;
@@ -3241,7 +3296,7 @@ function refreshChallanWho(keepRentalId){
 function fillChallanBikes(selectedId){
   const bikes = loadBikes();
   const sel = document.getElementById('cBike');
-  sel.innerHTML = bikes.map(b=>`<option value="${b.id}">${escapeHTML(b.name)} (${escapeHTML(b.plate)})</option>`).join('');
+  sel.innerHTML = bikes.filter(b=>b.status!=='sold').map(b=>`<option value="${b.id}">${escapeHTML(b.name)} (${escapeHTML(b.plate)})</option>`).join('');
   if(selectedId) sel.value = String(selectedId);
 }
 function openChallanModal(){
@@ -3372,7 +3427,7 @@ function challanCardHTML(c){
   </div>`;
 }
 function renderChallans(){
-  const bikes = loadBikes();
+  const bikes = loadBikes().filter(b=>b.status!=='sold');
   const challans = loadChallans();
   const pending = challans.filter(c=>c.status === 'pending');
   const dueBikes = bikes.filter(b=>challanCheckDue(b.id));
