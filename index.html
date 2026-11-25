@@ -1885,7 +1885,7 @@ function render(){
             <span style="font-weight:700;">${escapeHTML(c.name)}<br><span style="font-size:11px;opacity:.7;font-weight:400;">${escapeHTML(c.phone||'Phone இல்லை')} · ${c.items.length} rental(s)</span></span>
             <span class="amt" style="color:#FF9C8F;font-weight:800;">₹${roundMoney(c.due)}</span>
           </div>
-          ${c.items.map(it=>`<div class="summary-row" style="font-size:12px;align-items:flex-start;"><span>${escapeHTML(it.bike)}<br><span style="font-size:10.5px;opacity:.7;">${it.start?formatDMY(it.start):'-'} · ${it.status==='active'?'Active (ஓடுது)':'Returned'}</span></span><span class="amt" style="color:#FF9C8F;">₹${it.due}</span></div>`).join('')}
+          ${c.items.map(it=>`<div class="summary-row" style="font-size:12px;align-items:flex-start;"><span>${escapeHTML(it.bike)}<br><span style="font-size:10.5px;opacity:.7;">${it.start?formatDMY(it.start):'-'} · ${it.status==='active'?'Active (ஓடுது)':'Returned'}</span></span></div>`).join('')}
           <div class="cust-actions" style="display:flex;gap:8px;padding-top:10px;position:relative;z-index:1;">
             <button class="btn btn-primary btn-sm" style="flex:1;" onclick="custOutWhatsApp(${i})">📲 WhatsApp</button>
             <button class="btn btn-outline btn-sm" style="flex:1;" onclick="custOutCall(${i})">📞 Call</button>
@@ -3776,10 +3776,10 @@ function custOutWhatsApp(i){
   let text = `வணக்கம் ${c.name},\n`;
   text += `MASS BIKE-ல உங்களுக்கு மொத்த பாக்கி ₹${roundMoney(c.due)}.\n\n`;
   c.items.forEach(it=>{
-    text += `• ${it.bike} — ${it.start?formatDMY(it.start):'-'} (${it.status==='active'?'Active':'Returned'}): ₹${it.due}\n`;
+    text += `• ${it.bike} — ${it.start?formatDMY(it.start):'-'} (${it.status==='active'?'Active':'Returned'})\n`;
   });
   text += `\nதயவுசெய்து விரைவில் செலுத்தவும். நன்றி!\n\n`;
-  text += `Hello ${c.name}, your total pending balance with MASS BIKE is ₹${roundMoney(c.due)}. Kindly settle at your earliest. Thank you!`;
+  text += `Hello ${c.name}, please settle your pending balance with MASS BIKE at your earliest. Thank you!`;
   window.open('https://wa.me/' + waPhone(c.phone) + '?text=' + encodeURIComponent(text), '_blank');
 }
 function custOutCall(i){
