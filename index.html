@@ -468,6 +468,7 @@
     section{display:block !important;}
     #tab-dashboard, #tab-bikes, #tab-rentals, #tab-expenses, #tab-maintenance, #tab-backup{display:none !important;}
     .summary-card{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+    .cust-actions{display:none !important;}
     body.printing-receipt header, body.printing-receipt .tabbar, body.printing-receipt footer{display:none !important;}
     body.printing-receipt #receiptModalOverlay{
       position:static !important;background:none !important;display:block !important;
@@ -1848,7 +1849,7 @@ function render(){
       }).join('') + `</div>`
     : `<div class="empty"><span class="big">📊</span>No income data yet</div>`;
 
-  // customer-wise outstanding: active pending + returned balance
+  // customer-wise outstanding: active pending + returned balance (rental details + WhatsApp/Call)
   const custDue = {};
   allRentalsForCash.forEach(r=>{
     const name=(r.customerName||'').trim()||'Unknown Customer';
@@ -1863,12 +1864,33 @@ function render(){
     if(r.status==='active'){ const days=calcDays(r.startDate,todayStr()); due=Math.max(0,days*(r.rate||0)-totalPaidSoFar(r)); }
     else due=Math.max(0,r.balance||0);
     if(due<=0) return;
-    if(!custDue[key]) custDue[key]={name,phone,due:0};
+    if(!custDue[key]) custDue[key]={name,phone,due:0,items:[]};
     custDue[key].due += due;
+    const _bk = bikes.find(b=>b.id===r.bikeId);
+    custDue[key].items.push({
+      id:r.id,
+      bike:(r.bikeName||'Bike')+(_bk&&_bk.plate?' ('+_bk.plate+')':''),
+      start:r.startDate,
+      status:r.status,
+      due:roundMoney(due)
+    });
   });
   const custRows=Object.values(custDue).sort((a,b)=>b.due-a.due);
+  window.__custOutRows = custRows;
+  const custTotal = roundMoney(custRows.reduce((s,c)=>s+c.due,0));
   document.getElementById('repCustomerOutstanding').innerHTML=custRows.length
-    ? `<div class="summary-card">`+custRows.map(c=>`<div class="summary-row"><span>${escapeHTML(c.name)}<br><span style="font-size:11px;opacity:.7;">${escapeHTML(c.phone||'')}</span></span><span class="amt" style="color:var(--rust);">₹${roundMoney(c.due)}</span></div>`).join('')+`</div>`
+    ? `<div class="summary-card" style="margin-bottom:12px;"><div class="summary-row"><span style="font-weight:700;">மொத்த பாக்கி · ${custRows.length} customer(s)</span><span class="amt" style="color:#FF9C8F;font-size:17px;font-weight:800;">₹${custTotal}</span></div></div>`
+      + custRows.map((c,i)=>`<div class="summary-card" style="margin-bottom:12px;">
+          <div class="summary-row" style="align-items:flex-start;">
+            <span style="font-weight:700;">${escapeHTML(c.name)}<br><span style="font-size:11px;opacity:.7;font-weight:400;">${escapeHTML(c.phone||'Phone இல்லை')} · ${c.items.length} rental(s)</span></span>
+            <span class="amt" style="color:#FF9C8F;font-weight:800;">₹${roundMoney(c.due)}</span>
+          </div>
+          ${c.items.map(it=>`<div class="summary-row" style="font-size:12px;align-items:flex-start;"><span>${escapeHTML(it.bike)}<br><span style="font-size:10.5px;opacity:.7;">${it.start?formatDMY(it.start):'-'} · ${it.status==='active'?'Active (ஓடுது)':'Returned'}</span></span><span class="amt" style="color:#FF9C8F;">₹${it.due}</span></div>`).join('')}
+          <div class="cust-actions" style="display:flex;gap:8px;padding-top:10px;position:relative;z-index:1;">
+            <button class="btn btn-primary btn-sm" style="flex:1;" onclick="custOutWhatsApp(${i})">📲 WhatsApp</button>
+            <button class="btn btn-outline btn-sm" style="flex:1;" onclick="custOutCall(${i})">📞 Call</button>
+          </div>
+        </div>`).join('')
     : `<div class="empty"><span class="big">✅</span>No outstanding customer balance</div>`;
 
   // bike-wise fine tracking (grouped by bike name + vehicle number)
@@ -3744,6 +3766,26 @@ function checkDailyDueReminder(){
 
 function closeDueReminder(){
   document.getElementById('dueReminderOverlay').classList.add('hide');
+}
+
+// ---- Customer-wise Outstanding: WhatsApp / Call (Reports tab) ----
+function custOutWhatsApp(i){
+  const c = (window.__custOutRows||[])[i];
+  if(!c) return;
+  if(!c.phone){ alert('Phone number இல்லை / No phone number saved'); return; }
+  let text = `வணக்கம் ${c.name},\n`;
+  text += `MASS BIKE-ல உங்களுக்கு மொத்த பாக்கி ₹${roundMoney(c.due)}.\n\n`;
+  c.items.forEach(it=>{
+    text += `• ${it.bike} — ${it.start?formatDMY(it.start):'-'} (${it.status==='active'?'Active':'Returned'}): ₹${it.due}\n`;
+  });
+  text += `\nதயவுசெய்து விரைவில் செலுத்தவும். நன்றி!\n\n`;
+  text += `Hello ${c.name}, your total pending balance with MASS BIKE is ₹${roundMoney(c.due)}. Kindly settle at your earliest. Thank you!`;
+  window.open('https://wa.me/' + waPhone(c.phone) + '?text=' + encodeURIComponent(text), '_blank');
+}
+function custOutCall(i){
+  const c = (window.__custOutRows||[])[i];
+  if(!c || !c.phone){ alert('Phone number இல்லை / No phone number saved'); return; }
+  window.location.href = 'tel:' + c.phone;
 }
 
 // ---- WhatsApp Reminder for a specific overdue rental ----
