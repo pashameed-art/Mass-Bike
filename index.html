@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
-<title>MASS BIKE V4.18.0</title>
+<title>MASS BIKE V4.19.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -693,7 +693,7 @@
   <!-- BACKUP -->
   <section id="tab-backup" class="hide">
     <div class="summary-card">
-      <div class="summary-row"><span>App Version</span><span class="amt">v4.18.0</span></div>
+      <div class="summary-row"><span>App Version</span><span class="amt">v4.19.0</span></div>
       <div class="summary-row"><span>Bikes</span><span class="amt" id="bkBikes">0</span></div>
       <div class="summary-row"><span>Rentals</span><span class="amt" id="bkRentals">0</span></div>
       <div class="summary-row"><span>Expenses</span><span class="amt" id="bkExpenses">0</span></div>
@@ -776,7 +776,7 @@
 <button class="fab" id="fabBtn" onclick="handleFabClick()">+</button>
 
 <footer>
-  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.18.0</div>
+  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.19.0</div>
   <div style="margin-top:3px;">Data stored locally on this device · No internet needed</div>
 </footer>
 
@@ -1180,8 +1180,8 @@
 </div>
 
 <script>
-let __repSink; // report cards removed in V4.18.0; old calculations write here and are discarded
-const APP_VERSION = '4.18.0';
+let __repSink; // report cards removed in V4.19.0; old calculations write here and are discarded
+const APP_VERSION = '4.19.0';
 const STORAGE_KEY = 'massBikeV4_bikes';
 const INVOICE_COUNTER_KEY = 'massBikeV4_invoiceCounter';
 const RENTAL_KEY = 'massBikeV4_rentals';
@@ -2267,8 +2267,28 @@ function rentalCardHTML(r){
         : `<button class="btn btn-outline btn-sm" onclick="editReturnedRental(${r.id})">✏️ Edit</button>${(r.balance||0) > 0 ? `
            <button class="btn btn-primary btn-sm" onclick="openAddPaymentModal(${r.id})">💰 Payment</button>` : ''}`}
       <button class="btn btn-outline btn-sm" onclick="openReceipt(${r.id})">🧾 Receipt</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteRental(${r.id})">🗑️ Delete</button>
     </div>
   </div>`;
+}
+
+function deleteRental(id){
+  const rentals = loadRentals();
+  const r = rentals.find(x=>x.id===id);
+  if(!r) return;
+  const active = r.status === 'active';
+  const msg = `இந்த rental-ஐ நிரந்தரமாக நீக்கவா?\n\n${r.customerName||'-'} · ${r.bikeName||'-'}\nRent Date: ${formatDMY(r.startDate)}${active ? '\n\n(Active rental — bike மீண்டும் Available ஆகும்)' : ''}\n\nஇதன் payments-உம் நீக்கப்படும். திரும்பக் கொண்டுவர முடியாது.`;
+  if(!confirm(msg)) return;
+  const updatedRentals = rentals.filter(x=>x.id!==id);
+  const entries = [{key: RENTAL_KEY, value: updatedRentals}];
+  if(active){
+    const bikes = loadBikes();
+    const stillRented = updatedRentals.some(x=>x.bikeId===r.bikeId && x.status==='active');
+    if(!stillRented) entries.push({key: STORAGE_KEY, value: bikes.map(b=>b.id===r.bikeId && b.status==='rented' ? {...b, status:'available'} : b)});
+  }
+  if(entries.length === 1 && updatedRentals.length === 0){ saveRentals(updatedRentals, true); }
+  else if(!transactionalSet(entries)) return;
+  render();
 }
 
 function bikeCardHTML(b){
@@ -2306,7 +2326,7 @@ function clearExpensesAndMaint(){
   alert('✅ Expenses & Maintenance நீக்கப்பட்டது.');
 }
 
-// ===== CUSTOMER REPORT (v4.18.0) =====
+// ===== CUSTOMER REPORT (v4.19.0) =====
 let custReportFilter = 'all';
 let custReportOpen = false;   // default: Close
 function applyCustReportOpen(){
@@ -2731,6 +2751,7 @@ function saveRentEntry(){
   }
 
   if(advance < 0 || rate < 0){ alert('Advance / Rate எதிர்மறையாக இருக்கக்கூடாது / Advance and rate cannot be negative.'); return; }
+  if(startDate > todayStr()){ alert('Rent Date நாளைய / பிந்தைய தேதியாக இருக்கக்கூடாது!\n\nRent date cannot be in the future.'); return; }
   const counterBefore = localStorage.getItem(INVOICE_COUNTER_KEY);
   const rentals = loadRentals();
   rentals.push({
@@ -2828,6 +2849,15 @@ function saveReturnEntry(){
   const rentals = loadRentals();
   const rental = rentals.find(r=>r.id===rentalId);
   if(!rental) return;
+
+  if(returnDate < rental.startDate){
+    alert(`Return Date (${formatDMY(returnDate)}) Rent Date (${formatDMY(rental.startDate)})-க்கு முன்னால் இருக்கக்கூடாது!\n\nReturn date cannot be before rent date.`);
+    return;
+  }
+  if(returnDate > todayStr()){
+    alert('Return Date இன்றைய தேதியை விட பிந்தைய தேதியாக இருக்கக்கூடாது!\n\nReturn date cannot be in the future.');
+    return;
+  }
 
   if(endKM && rental.startKM && parseFloat(endKM) < parseFloat(rental.startKM)){
     alert(`End KM (${endKM}) Start KM (${rental.startKM})-ஐ விட குறைவா இருக்கக்கூடாது! / End KM cannot be less than Start KM.`);
@@ -3100,6 +3130,8 @@ function saveEditActiveRental(){
     alert('சரியான 10 digit Phone Number கொடுக்கவும் / Please enter a valid 10-digit phone number');
     return;
   }
+  if(!startDate){ alert('Rent Date கொடுக்கவும் / Please enter rent date'); return; }
+  if(startDate > todayStr()){ alert('Rent Date நாளைய / பிந்தைய தேதியாக இருக்கக்கூடாது!\n\nRent date cannot be in the future.'); return; }
 
   const rentals = loadRentals();
   const rental = rentals.find(r=>r.id===rentalId);
@@ -3499,7 +3531,7 @@ async function appRefresh(){
 }
 
 
-// ================= CHALLANS / FINES (V4.18.0) =================
+// ================= CHALLANS / FINES (V4.19.0) =================
 // e-Challan sites cannot be queried automatically from a phone-only app (government captcha, no public API),
 // so: (1) one tap opens the official site with the plate copied, and a weekly "check due" reminder shows in-app;
 // (2) when a challan is entered, the app finds which customer had that bike on that date.
