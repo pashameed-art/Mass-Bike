@@ -506,6 +506,7 @@
       <button class="btn btn-outline btn-block" onclick="selectMenuTab('maintenance')">🛠️ Maintenance</button>
       <button class="btn btn-outline btn-block" onclick="selectMenuTab('challans')">🚨 Challans</button>
       <button class="btn btn-outline btn-block" onclick="selectMenuTab('customers')">👥 Customers</button>
+      <button class="btn btn-outline btn-block" onclick="selectMenuTab('custreport')">📋 Customer Report</button>
       <button class="btn btn-outline btn-block" onclick="selectMenuTab('backup')">💾 Backup</button>
     </div>
     <div class="modal-actions">
@@ -662,10 +663,24 @@
     <div id="customerList"></div>
   </section>
 
+  <!-- CUSTOMER REPORT -->
+  <section id="tab-custreport" class="hide">
+    <div class="searchbar">
+      <input type="text" id="custReportSearch" placeholder="🔍 Customer / Phone / Bike...">
+    </div>
+    <div class="searchbar" style="gap:6px;">
+      <button class="btn btn-outline btn-sm cr-filter" data-cr="all" style="flex:1;" onclick="setCustReportFilter('all')">All</button>
+      <button class="btn btn-outline btn-sm cr-filter" data-cr="active" style="flex:1;" onclick="setCustReportFilter('active')">Ongoing</button>
+      <button class="btn btn-outline btn-sm cr-filter" data-cr="returned" style="flex:1;" onclick="setCustReportFilter('returned')">Returned</button>
+    </div>
+    <div id="custReportSummary"></div>
+    <div id="custReportList"></div>
+  </section>
+
   <!-- BACKUP -->
   <section id="tab-backup" class="hide">
     <div class="summary-card">
-      <div class="summary-row"><span>App Version</span><span class="amt">v4.10.2</span></div>
+      <div class="summary-row"><span>App Version</span><span class="amt">v4.11.0</span></div>
       <div class="summary-row"><span>Bikes</span><span class="amt" id="bkBikes">0</span></div>
       <div class="summary-row"><span>Rentals</span><span class="amt" id="bkRentals">0</span></div>
       <div class="summary-row"><span>Expenses</span><span class="amt" id="bkExpenses">0</span></div>
@@ -1151,7 +1166,7 @@
 
 <script>
 let __repSink; // report cards removed in V4.10.2; old calculations write here and are discarded
-const APP_VERSION = '4.10.2';
+const APP_VERSION = '4.11.0';
 const STORAGE_KEY = 'massBikeV4_bikes';
 const INVOICE_COUNTER_KEY = 'massBikeV4_invoiceCounter';
 const RENTAL_KEY = 'massBikeV4_rentals';
@@ -1461,7 +1476,7 @@ function getActiveTabName(){
   const activeBtn = document.querySelector('.tab-btn.active');
   if(activeBtn && activeBtn.dataset.tab) return activeBtn.dataset.tab;
   // check which section is visible (covers Menu-opened tabs)
-  const sections = ['bikes','rentals','expenses','maintenance','customers','backup','reports','dashboard'];
+  const sections = ['bikes','rentals','expenses','maintenance','customers','custreport','backup','reports','dashboard'];
   for(const s of sections){
     const el = document.getElementById('tab-'+s);
     if(el && !el.classList.contains('hide')) return s;
@@ -1507,6 +1522,7 @@ function setRentalFilter(filter){
 document.getElementById('expenseSearchInput').addEventListener('input', render);
 document.getElementById('maintSearchInput').addEventListener('input', render);
 document.getElementById('customerSearchInput').addEventListener('input', render);
+document.getElementById('custReportSearch').addEventListener('input', renderCustomerReport);
 
 function statusLabel(s){
   return {available:'Available', rented:'Rented Out', service:'In Service', sold:'Sold'}[s] || s;
@@ -1635,6 +1651,7 @@ function render(){
     : `<div class="empty"><span class="big">🛠️</span>No maintenance records found</div>`;
 
   renderChallans();
+  renderCustomerReport();
 
   // reports (all-time, for dashboard profit)
   const allTimeIncome = roundMoney(history.reduce((s,r)=>s+netRentalIncome(r),0));
@@ -2104,6 +2121,7 @@ function customerCardHTML(c){
         </div>
         <div style="margin-top:7px;display:flex;gap:6px;flex-wrap:wrap;">
           <button class="btn btn-outline btn-sm" onclick="openCustomerHistory('${key}')">📋 History</button>
+          <button class="btn btn-outline btn-sm" onclick="openCustomerReportFor('${encq(c.phone||c.name||'')}')">🧾 Report</button>
           ${c.phone ? `<button class="btn btn-outline btn-sm" onclick="callCustomerByPhone('${encq(c.phone)}')">📞 Call</button>` : ''}
           ${c.phone ? `<button class="btn btn-primary btn-sm" onclick="whatsAppCustomer('${encq(c.phone)}','${encq(c.name||'')}')">📲 WhatsApp</button>` : ''}
         </div>
@@ -2241,6 +2259,110 @@ function bikeCardHTML(b){
       <button class="btn btn-danger btn-sm" onclick="deleteBike(${b.id})">Delete</button>
     </div>
   </div>`;
+}
+
+
+// ===== CUSTOMER REPORT (v4.11.0) =====
+let custReportFilter = 'all';
+function custReportData(r){
+  const ongoing = r.status === 'active';
+  const endIso = ongoing ? todayStr() : (r.returnDate || todayStr());
+  const days = calcDays(r.startDate, endIso);
+  const amount = ongoing ? roundMoney(days * (r.rate||0)) : netRentalIncome(r);
+  const paid = roundMoney(totalPaidSoFar(r) + (ongoing ? 0 : (r.received||0)));
+  const balance = ongoing ? roundMoney(Math.max(0, amount - paid)) : roundMoney(Math.max(0, r.balance||0));
+  return {
+    name: r.customerName || '-', phone: r.customerPhone || '-', bike: r.bikeName || '-',
+    rentDate: formatDMY(r.startDate),
+    returnDate: formatDMY(endIso) + (ongoing ? ' (ongoing)' : ''),
+    days, amount, paid, balance, ongoing
+  };
+}
+function custReportText(d){
+  return `*MASS BIKE - Customer Report*\n\nCustomer\n${d.name}\nPhone\n${d.phone}\nBike\n${d.bike}\nRent Date\n${d.rentDate}\nReturn Date\n${d.returnDate}\nTotal Days\n${d.days}\nTotal Amount\n₹${d.amount}` +
+    (d.paid ? `\nPaid\n₹${d.paid}` : '') + (d.balance ? `\nBalance\n₹${d.balance}` : '');
+}
+function setCustReportFilter(f){ custReportFilter = f; renderCustomerReport(); }
+function openCustomerReportFor(encoded){
+  const q = decodeURIComponent(encoded||'');
+  selectMenuTab('custreport');
+  document.getElementById('custReportSearch').value = q;
+  custReportFilter = 'all';
+  renderCustomerReport();
+}
+function renderCustomerReport(){
+  const listEl = document.getElementById('custReportList');
+  if(!listEl) return;
+  document.querySelectorAll('.cr-filter').forEach(b=>{ const on=b.dataset.cr===custReportFilter; b.classList.toggle('btn-primary',on); b.classList.toggle('btn-outline',!on); });
+  const q = (document.getElementById('custReportSearch').value||'').trim().toLowerCase();
+  const qDigits = q.replace(/\D/g,'');
+  let rentals = loadRentals().filter(r=>{
+    if(custReportFilter !== 'all' && r.status !== custReportFilter) return false;
+    if(!q) return true;
+    return (r.customerName||'').toLowerCase().includes(q) ||
+      (r.bikeName||'').toLowerCase().includes(q) ||
+      (qDigits.length >= 3 && (r.customerPhone||'').replace(/\D/g,'').includes(qDigits));
+  }).sort((a,b)=> (a.status==='active'?0:1)-(b.status==='active'?0:1) || (b.startDate||'').localeCompare(a.startDate||'') || b.id-a.id);
+  const datas = rentals.map(r=>({r, d:custReportData(r)}));
+  const totAmt = roundMoney(datas.reduce((s,x)=>s+x.d.amount,0));
+  const totBal = roundMoney(datas.reduce((s,x)=>s+x.d.balance,0));
+  document.getElementById('custReportSummary').innerHTML = datas.length ? `
+    <div class="summary-card" style="margin-bottom:12px;">
+      <div class="summary-row"><span>Rentals</span><span class="amt">${datas.length}</span></div>
+      <div class="summary-row"><span>Total Amount</span><span class="amt amt-pos">₹${totAmt}</span></div>
+      <div class="summary-row"><span>Total Balance</span><span class="amt ${totBal>0?'amt-neg':'amt-pos'}">₹${totBal}</span></div>
+    </div>` : '';
+  listEl.innerHTML = datas.length ? datas.map(({r,d})=>{
+    const row=(k,v,cls='')=>`<div class="summary-row"><span>${k}</span><span class="amt ${cls}">${escapeHTML(String(v))}</span></div>`;
+    return `<div class="summary-card" style="margin-bottom:12px;">
+      ${row('Customer', d.name)}
+      ${row('Phone', d.phone)}
+      ${row('Bike', d.bike)}
+      ${row('Rent Date', d.rentDate)}
+      ${row('Return Date', d.returnDate, d.ongoing?'amt-neg':'')}
+      ${row('Total Days', d.days)}
+      ${row('Total Amount', '₹'+d.amount, 'amt-pos')}
+      ${d.paid ? row('Paid', '₹'+d.paid) : ''}
+      ${d.balance ? row('Balance', '₹'+d.balance, 'amt-neg') : ''}
+      <div style="display:flex;gap:6px;margin-top:8px;">
+        <button class="btn btn-primary btn-sm" style="flex:1;" onclick="shareCustReport(${r.id})">📲 WhatsApp</button>
+        <button class="btn btn-outline btn-sm" style="flex:1;" onclick="copyCustReport(${r.id})">📋 Copy</button>
+        <button class="btn btn-outline btn-sm" style="flex:1;" onclick="pdfCustReport(${r.id})">📄 PDF</button>
+      </div>
+    </div>`;
+  }).join('') : `<div class="empty"><span class="big">📋</span>No rentals found</div>`;
+}
+function shareCustReport(id){
+  const r = loadRentals().find(x=>x.id===id); if(!r) return;
+  const d = custReportData(r);
+  const ph = (r.customerPhone||'').replace(/\D/g,'');
+  window.open('https://wa.me/' + (ph ? waPhone(ph) : '') + '?text=' + encodeURIComponent(custReportText(d)), '_blank');
+}
+function copyCustReport(id){
+  const r = loadRentals().find(x=>x.id===id); if(!r) return;
+  const t = custReportText(custReportData(r)).replace(/\*/g,'');
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t).then(()=>alert('Copy ஆனது ✅')).catch(()=>prompt('Copy:', t));
+  } else prompt('Copy:', t);
+}
+function pdfCustReport(id){
+  const r = loadRentals().find(x=>x.id===id); if(!r) return;
+  const d = custReportData(r);
+  const lines = [
+    {text:'MASS BIKE - Customer Report', bold:true, size:16, gap:20},
+    {text:`Kadayanallur, Tamil Nadu · ${formatDMY(todayStr())}`, size:10, gap:20},
+    {text:`Customer: ${d.name}`, size:12},
+    {text:`Phone: ${d.phone}`, size:12},
+    {text:`Bike: ${d.bike}`, size:12},
+    {text:`Rent Date: ${d.rentDate}`, size:12},
+    {text:`Return Date: ${d.returnDate}`, size:12},
+    {text:`Total Days: ${d.days}`, size:12},
+    {text:`Total Amount: Rs.${d.amount}`, bold:true, size:13},
+  ];
+  if(d.paid) lines.push({text:`Paid: Rs.${d.paid}`, size:12});
+  if(d.balance) lines.push({text:`Balance: Rs.${d.balance}`, bold:true, size:12});
+  const safe = (d.name||'customer').replace(/[^A-Za-z0-9]+/g,'-').slice(0,30);
+  buildAndDownloadPdf(`mass-bike-${safe}-${todayStr().replace(/-/g,'')}.pdf`, lines);
 }
 
 function escapeHTML(str){
