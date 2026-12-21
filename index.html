@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
-<title>MASS BIKE V4.16.0</title>
+<title>MASS BIKE V4.18.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -518,6 +518,9 @@
 
   <!-- DASHBOARD -->
   <section id="tab-dashboard">
+    <div id="longPendingSection"></div>
+    <div id="serviceDueSection"></div>
+    <div id="challanAlertSection"></div>
     <div class="section-title">📋 Customer Report</div>
     <div class="searchbar">
       <input type="text" id="custReportSearch" placeholder="🔍 Customer / Phone / Bike...">
@@ -564,10 +567,7 @@
     <div style="font-size:10.5px;color:#8a8272;margin:-10px 0 14px;padding:0 4px;">
       Gross Revenue = Returned rentals-ன் billed total · Cash Collected = Advance + recorded payments + Returned-ல் received · Pending Receivable = Active rentals-ல் இன்னும் வராத rent · Net Profit = Gross Rental Revenue − Expenses · Outstanding = Returned rentals-ல் balance
     </div>
-    <div id="longPendingSection"></div>
-    <div id="challanAlertSection"></div>
     <div id="returnedPendingSection"></div>
-    <div id="serviceDueSection"></div>
     <div class="section-title">Recently Added</div>
     <div id="recentList"></div>
     </div>
@@ -693,7 +693,7 @@
   <!-- BACKUP -->
   <section id="tab-backup" class="hide">
     <div class="summary-card">
-      <div class="summary-row"><span>App Version</span><span class="amt">v4.16.0</span></div>
+      <div class="summary-row"><span>App Version</span><span class="amt">v4.18.0</span></div>
       <div class="summary-row"><span>Bikes</span><span class="amt" id="bkBikes">0</span></div>
       <div class="summary-row"><span>Rentals</span><span class="amt" id="bkRentals">0</span></div>
       <div class="summary-row"><span>Expenses</span><span class="amt" id="bkExpenses">0</span></div>
@@ -776,7 +776,7 @@
 <button class="fab" id="fabBtn" onclick="handleFabClick()">+</button>
 
 <footer>
-  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.16.0</div>
+  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.18.0</div>
   <div style="margin-top:3px;">Data stored locally on this device · No internet needed</div>
 </footer>
 
@@ -1180,8 +1180,8 @@
 </div>
 
 <script>
-let __repSink; // report cards removed in V4.16.0; old calculations write here and are discarded
-const APP_VERSION = '4.16.0';
+let __repSink; // report cards removed in V4.18.0; old calculations write here and are discarded
+const APP_VERSION = '4.18.0';
 const STORAGE_KEY = 'massBikeV4_bikes';
 const INVOICE_COUNTER_KEY = 'massBikeV4_invoiceCounter';
 const RENTAL_KEY = 'massBikeV4_rentals';
@@ -1308,42 +1308,57 @@ function pdfEscape(s){
   return String(s).replace(/₹/g,'Rs.').replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
 }
 function buildAndDownloadPdf(filename, lines){
-  const pageW = 420, pageH = 640;
-  let y = pageH - 55;
-  const parts = [];
+  // v4.17: text is drawn on a canvas (Tamil / ₹ / · all work) and each page is
+  // embedded as a JPEG. Long reports automatically continue on extra pages.
+  const pageW = 420, pageH = 640, scale = 3, top = 55, bottom = 40;
+  const pages = [[]];
+  let y = top;
   lines.forEach(line=>{
-    const font = line.bold ? '/F2' : '/F1';
     const size = line.size || 11;
-    const text = pdfEscape(line.text || '');
-    parts.push(`BT ${font} ${size} Tf 1 0 0 1 40 ${Math.round(y)} Tm (${text}) Tj ET`);
-    y -= (line.gap || (size + 9));
+    const step = line.gap || (size + 9);
+    if(y + size > pageH - bottom){ pages.push([]); y = top; }
+    pages[pages.length-1].push({line, y});
+    y += step;
   });
-  const contentStream = parts.join('\n');
-
-  const objects = [
-    `<< /Type /Catalog /Pages 2 0 R >>`,
-    `<< /Type /Pages /Kids [3 0 R] /Count 1 >>`,
-    `<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /MediaBox [0 0 ${pageW} ${pageH}] /Contents 6 0 R >>`,
-    `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>`,
-    `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>`,
-    `<< /Length ${contentStream.length} >>\nstream\n${contentStream}\nendstream`
-  ];
-
-  let pdf = '%PDF-1.4\n';
-  const offsets = [0];
-  objects.forEach((body,i)=>{
-    offsets.push(pdf.length);
-    pdf += `${i+1} 0 obj\n${body}\nendobj\n`;
+  const jpegs = pages.map(items=>{
+    const c = document.createElement('canvas');
+    c.width = pageW*scale; c.height = pageH*scale;
+    const g = c.getContext('2d');
+    g.fillStyle = '#ffffff'; g.fillRect(0,0,c.width,c.height);
+    g.scale(scale, scale); g.fillStyle = '#111111'; g.textBaseline = 'alphabetic';
+    items.forEach(({line,y})=>{
+      const size = line.size || 11;
+      g.font = (line.bold ? 'bold ' : '') + size + 'px "Noto Sans Tamil", "Latha", sans-serif';
+      g.fillText(String(line.text||''), 40, y, pageW - 80);
+    });
+    const b64 = c.toDataURL('image/jpeg', 0.92).split(',')[1];
+    const bin = atob(b64); const u = new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++) u[i] = bin.charCodeAt(i);
+    return u;
   });
-  const xrefStart = pdf.length;
-  let xref = `xref\n0 ${objects.length+1}\n0000000000 65535 f \n`;
-  for(let i=1;i<=objects.length;i++){
-    xref += String(offsets[i]).padStart(10,'0') + ' 00000 n \n';
-  }
-  pdf += xref;
-  pdf += `trailer\n<< /Size ${objects.length+1} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF`;
-
-  const blob = new Blob([pdf], {type:'application/pdf'});
+  const enc = new TextEncoder();
+  const chunks = []; let len = 0; const offsets = [];
+  const push = x => { const u = typeof x === 'string' ? enc.encode(x) : x; chunks.push(u); len += u.length; };
+  const n = jpegs.length;
+  // objects: 1 catalog, 2 pages, then per page: page, content, image
+  const kids = jpegs.map((_,i)=>`${3+i*3} 0 R`).join(' ');
+  push('%PDF-1.4\n');
+  const obj = (num, body) => { offsets[num] = len; push(`${num} 0 obj\n`); body(); push('\nendobj\n'); };
+  obj(1, ()=>push('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2, ()=>push(`<< /Type /Pages /Kids [${kids}] /Count ${n} >>`));
+  jpegs.forEach((jpg,i)=>{
+    const pn = 3+i*3, cn = pn+1, im = pn+2;
+    const content = `q ${pageW} 0 0 ${pageH} 0 0 cm /Im0 Do Q`;
+    obj(pn, ()=>push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /XObject << /Im0 ${im} 0 R >> >> /Contents ${cn} 0 R >>`));
+    obj(cn, ()=>push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`));
+    obj(im, ()=>{ push(`<< /Type /XObject /Subtype /Image /Width ${pageW*scale} /Height ${pageH*scale} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`); push(jpg); push('\nendstream'); });
+  });
+  const total = 2 + n*3;
+  const xrefStart = len;
+  let xref = `xref\n0 ${total+1}\n0000000000 65535 f \n`;
+  for(let i=1;i<=total;i++) xref += String(offsets[i]).padStart(10,'0') + ' 00000 n \n';
+  push(xref + `trailer\n<< /Size ${total+1} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF`);
+  const blob = new Blob(chunks, {type:'application/pdf'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -1351,7 +1366,7 @@ function buildAndDownloadPdf(filename, lines){
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  setTimeout(()=>URL.revokeObjectURL(url), 4000);
 }
 
 const EXPENSE_KEY = 'massBikeV4_expenses';
@@ -2291,7 +2306,7 @@ function clearExpensesAndMaint(){
   alert('✅ Expenses & Maintenance நீக்கப்பட்டது.');
 }
 
-// ===== CUSTOMER REPORT (v4.16.0) =====
+// ===== CUSTOMER REPORT (v4.18.0) =====
 let custReportFilter = 'all';
 let custReportOpen = false;   // default: Close
 function applyCustReportOpen(){
@@ -3484,7 +3499,7 @@ async function appRefresh(){
 }
 
 
-// ================= CHALLANS / FINES (V4.16.0) =================
+// ================= CHALLANS / FINES (V4.18.0) =================
 // e-Challan sites cannot be queried automatically from a phone-only app (government captcha, no public API),
 // so: (1) one tap opens the official site with the plate copied, and a weekly "check due" reminder shows in-app;
 // (2) when a challan is entered, the app finds which customer had that bike on that date.
