@@ -506,7 +506,6 @@
       <button class="btn btn-outline btn-block" onclick="selectMenuTab('maintenance')">🛠️ Maintenance</button>
       <button class="btn btn-outline btn-block" onclick="selectMenuTab('challans')">🚨 Challans</button>
       <button class="btn btn-outline btn-block" onclick="selectMenuTab('customers')">👥 Customers</button>
-      <button class="btn btn-outline btn-block" onclick="selectMenuTab('custreport')">📋 Customer Report</button>
       <button class="btn btn-outline btn-block" onclick="selectMenuTab('backup')">💾 Backup</button>
     </div>
     <div class="modal-actions">
@@ -519,6 +518,19 @@
 
   <!-- DASHBOARD -->
   <section id="tab-dashboard">
+    <div class="section-title">📋 Customer Report</div>
+    <div class="searchbar">
+      <input type="text" id="custReportSearch" placeholder="🔍 Customer / Phone / Bike...">
+    </div>
+    <div class="searchbar" style="gap:6px;">
+      <button class="btn btn-outline btn-sm cr-filter" data-cr="all" style="flex:1;" onclick="setCustReportFilter('all')">All</button>
+      <button class="btn btn-outline btn-sm cr-filter" data-cr="active" style="flex:1;" onclick="setCustReportFilter('active')">Ongoing</button>
+      <button class="btn btn-outline btn-sm cr-filter" data-cr="returned" style="flex:1;" onclick="setCustReportFilter('returned')">Returned</button>
+    </div>
+    <div id="custReportSummary"></div>
+    <div id="custReportList"></div>
+    <!-- பழைய Dashboard data: மறைக்கப்பட்டது (render code உடையாமல் இருக்க) -->
+    <div id="oldDashboard" style="display:none;">
     <div class="stats" style="grid-template-columns:repeat(4, 1fr);gap:8px;">
       <div class="stat" style="padding:12px 4px 14px;"><div class="stat-icon" style="font-size:15px;">🏍️</div><div class="num" id="statTotal" style="font-size:20px;">0</div><div class="label" style="font-size:9px;">Total Bikes</div></div>
       <div class="stat" style="padding:12px 4px 14px;"><div class="stat-icon" style="font-size:15px;">✅</div><div class="num" id="statAvail" style="font-size:20px;">0</div><div class="label" style="font-size:9px;">Available</div></div>
@@ -544,6 +556,7 @@
     <div id="serviceDueSection"></div>
     <div class="section-title">Recently Added</div>
     <div id="recentList"></div>
+    </div>
   </section>
 
   <!-- BIKES -->
@@ -663,24 +676,10 @@
     <div id="customerList"></div>
   </section>
 
-  <!-- CUSTOMER REPORT -->
-  <section id="tab-custreport" class="hide">
-    <div class="searchbar">
-      <input type="text" id="custReportSearch" placeholder="🔍 Customer / Phone / Bike...">
-    </div>
-    <div class="searchbar" style="gap:6px;">
-      <button class="btn btn-outline btn-sm cr-filter" data-cr="all" style="flex:1;" onclick="setCustReportFilter('all')">All</button>
-      <button class="btn btn-outline btn-sm cr-filter" data-cr="active" style="flex:1;" onclick="setCustReportFilter('active')">Ongoing</button>
-      <button class="btn btn-outline btn-sm cr-filter" data-cr="returned" style="flex:1;" onclick="setCustReportFilter('returned')">Returned</button>
-    </div>
-    <div id="custReportSummary"></div>
-    <div id="custReportList"></div>
-  </section>
-
   <!-- BACKUP -->
   <section id="tab-backup" class="hide">
     <div class="summary-card">
-      <div class="summary-row"><span>App Version</span><span class="amt">v4.11.0</span></div>
+      <div class="summary-row"><span>App Version</span><span class="amt">v4.12.0</span></div>
       <div class="summary-row"><span>Bikes</span><span class="amt" id="bkBikes">0</span></div>
       <div class="summary-row"><span>Rentals</span><span class="amt" id="bkRentals">0</span></div>
       <div class="summary-row"><span>Expenses</span><span class="amt" id="bkExpenses">0</span></div>
@@ -1166,7 +1165,7 @@
 
 <script>
 let __repSink; // report cards removed in V4.10.2; old calculations write here and are discarded
-const APP_VERSION = '4.11.0';
+const APP_VERSION = '4.12.0';
 const STORAGE_KEY = 'massBikeV4_bikes';
 const INVOICE_COUNTER_KEY = 'massBikeV4_invoiceCounter';
 const RENTAL_KEY = 'massBikeV4_rentals';
@@ -1476,7 +1475,7 @@ function getActiveTabName(){
   const activeBtn = document.querySelector('.tab-btn.active');
   if(activeBtn && activeBtn.dataset.tab) return activeBtn.dataset.tab;
   // check which section is visible (covers Menu-opened tabs)
-  const sections = ['bikes','rentals','expenses','maintenance','customers','custreport','backup','reports','dashboard'];
+  const sections = ['bikes','rentals','expenses','maintenance','customers','backup','reports','dashboard'];
   for(const s of sections){
     const el = document.getElementById('tab-'+s);
     if(el && !el.classList.contains('hide')) return s;
@@ -2262,7 +2261,7 @@ function bikeCardHTML(b){
 }
 
 
-// ===== CUSTOMER REPORT (v4.11.0) =====
+// ===== CUSTOMER REPORT (v4.12.0) =====
 let custReportFilter = 'all';
 function custReportData(r){
   const ongoing = r.status === 'active';
@@ -2285,7 +2284,7 @@ function custReportText(d){
 function setCustReportFilter(f){ custReportFilter = f; renderCustomerReport(); }
 function openCustomerReportFor(encoded){
   const q = decodeURIComponent(encoded||'');
-  selectMenuTab('custreport');
+  document.querySelector('.tab-btn[data-tab="dashboard"]').click();
   document.getElementById('custReportSearch').value = q;
   custReportFilter = 'all';
   renderCustomerReport();
