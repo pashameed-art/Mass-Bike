@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
-<title>MASS BIKE V4.15.0</title>
+<title>MASS BIKE V4.16.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -541,6 +541,8 @@
 
     <div class="section-title">👥 Customer-wise Outstanding</div>
     <div id="dashCustOutstanding"></div>
+    <button class="btn btn-outline btn-block" id="dashOutToggleBtn" style="margin-bottom:12px;display:none;" onclick="toggleDashOut()">📂 Open Outstanding List</button>
+    <div id="dashCustOutList" style="display:none;"></div>
     <!-- பழைய Dashboard data: மறைக்கப்பட்டது (render code உடையாமல் இருக்க) -->
     <div id="oldDashboard" style="display:none;">
     <div class="stats" style="grid-template-columns:repeat(4, 1fr);gap:8px;">
@@ -691,7 +693,7 @@
   <!-- BACKUP -->
   <section id="tab-backup" class="hide">
     <div class="summary-card">
-      <div class="summary-row"><span>App Version</span><span class="amt">v4.15.0</span></div>
+      <div class="summary-row"><span>App Version</span><span class="amt">v4.16.0</span></div>
       <div class="summary-row"><span>Bikes</span><span class="amt" id="bkBikes">0</span></div>
       <div class="summary-row"><span>Rentals</span><span class="amt" id="bkRentals">0</span></div>
       <div class="summary-row"><span>Expenses</span><span class="amt" id="bkExpenses">0</span></div>
@@ -774,7 +776,7 @@
 <button class="fab" id="fabBtn" onclick="handleFabClick()">+</button>
 
 <footer>
-  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.15.0</div>
+  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.16.0</div>
   <div style="margin-top:3px;">Data stored locally on this device · No internet needed</div>
 </footer>
 
@@ -1178,8 +1180,8 @@
 </div>
 
 <script>
-let __repSink; // report cards removed in V4.15.0; old calculations write here and are discarded
-const APP_VERSION = '4.15.0';
+let __repSink; // report cards removed in V4.16.0; old calculations write here and are discarded
+const APP_VERSION = '4.16.0';
 const STORAGE_KEY = 'massBikeV4_bikes';
 const INVOICE_COUNTER_KEY = 'massBikeV4_invoiceCounter';
 const RENTAL_KEY = 'massBikeV4_rentals';
@@ -2289,7 +2291,7 @@ function clearExpensesAndMaint(){
   alert('✅ Expenses & Maintenance நீக்கப்பட்டது.');
 }
 
-// ===== CUSTOMER REPORT (v4.15.0) =====
+// ===== CUSTOMER REPORT (v4.16.0) =====
 let custReportFilter = 'all';
 let custReportOpen = false;   // default: Close
 function applyCustReportOpen(){
@@ -2371,6 +2373,16 @@ function renderCustomerReport(){
   applyCustReportOpen();
   renderDashExtras();
 }
+let dashOutOpen = false;   // default: Close
+function applyDashOut(){
+  const list=document.getElementById('dashCustOutList'), btn=document.getElementById('dashOutToggleBtn');
+  if(!list||!btn) return;
+  const has = (window.__dashOutRows||[]).length > 0;
+  btn.style.display = has ? '' : 'none';
+  list.style.display = (has && dashOutOpen) ? '' : 'none';
+  btn.textContent = dashOutOpen ? '📁 Close Outstanding List' : '📂 Open Outstanding List';
+}
+function toggleDashOut(){ dashOutOpen = !dashOutOpen; applyDashOut(); }
 function renderDashExtras(){
   if(!document.getElementById('dashBkBikes')) return;
   const bikes = loadBikes();
@@ -2398,7 +2410,8 @@ function renderDashExtras(){
   const total = roundMoney(rows.reduce((s,c)=>s+c.due,0));
   document.getElementById('dashCustOutstanding').innerHTML = rows.length
     ? `<div class="summary-card" style="margin-bottom:12px;"><div class="summary-row"><span style="font-weight:700;">மொத்த பாக்கி · ${rows.length} customer(s)</span><span class="amt" style="color:#FF9C8F;font-size:17px;font-weight:800;">₹${total}</span></div></div>`
-      + rows.map((c,i)=>`<div class="summary-card" style="margin-bottom:12px;">
+    : `<div class="empty"><span class="big">✅</span>No outstanding customer balance</div>`;
+  document.getElementById('dashCustOutList').innerHTML = rows.map((c,i)=>`<div class="summary-card" style="margin-bottom:12px;">
           <div class="summary-row" style="align-items:flex-start;">
             <span style="font-weight:700;">${escapeHTML(c.name)}<br><span style="font-size:11px;opacity:.7;font-weight:400;">${escapeHTML(c.phone||'Phone இல்லை')} · ${c.items.length} rental(s)</span></span>
             <span class="amt" style="color:#FF9C8F;font-weight:800;">₹${roundMoney(c.due)}</span>
@@ -2408,8 +2421,8 @@ function renderDashExtras(){
             <button class="btn btn-primary btn-sm" style="flex:1;" onclick="custOutWhatsApp(${i},'dash')">📲 WhatsApp</button>
             <button class="btn btn-outline btn-sm" style="flex:1;" onclick="custOutCall(${i},'dash')">📞 Call</button>
           </div>
-        </div>`).join('')
-    : `<div class="empty"><span class="big">✅</span>No outstanding customer balance</div>`;
+        </div>`).join('');
+  applyDashOut();
 }
 function shareCustReport(id){
   const r = loadRentals().find(x=>x.id===id); if(!r) return;
@@ -3471,7 +3484,7 @@ async function appRefresh(){
 }
 
 
-// ================= CHALLANS / FINES (V4.15.0) =================
+// ================= CHALLANS / FINES (V4.16.0) =================
 // e-Challan sites cannot be queried automatically from a phone-only app (government captcha, no public API),
 // so: (1) one tap opens the official site with the plate copied, and a weekly "check due" reminder shows in-app;
 // (2) when a challan is entered, the app finds which customer had that bike on that date.
