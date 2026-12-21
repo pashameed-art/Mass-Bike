@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
-<title>MASS BIKE V4.20.0</title>
+<title>MASS BIKE V4.21.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -530,7 +530,20 @@
       <button class="btn btn-outline btn-sm cr-filter" data-cr="active" style="flex:1;" onclick="setCustReportFilter('active')">Ongoing</button>
       <button class="btn btn-outline btn-sm cr-filter" data-cr="returned" style="flex:1;" onclick="setCustReportFilter('returned')">Returned</button>
     </div>
+    <div class="searchbar" style="gap:6px;">
+      <select id="custReportPeriod" onchange="onCustReportPeriod()" style="flex:1;padding:10px;border-radius:11px;border:1px solid var(--line);background:#fff;font-weight:600;">
+        <option value="all">📅 எல்லா நாட்களும் (All Time)</option>
+        <option value="month">இந்த மாதம் (This Month)</option>
+        <option value="lastmonth">கடந்த மாதம் (Last Month)</option>
+        <option value="custom">தேதி வரம்பு (Custom)</option>
+      </select>
+    </div>
+    <div id="custReportRange" style="display:none;gap:8px;margin-bottom:14px;">
+      <input type="date" id="custRepFrom" onchange="renderCustomerReport()" style="flex:1;padding:10px;border-radius:11px;border:1px solid var(--line);">
+      <input type="date" id="custRepTo" onchange="renderCustomerReport()" style="flex:1;padding:10px;border-radius:11px;border:1px solid var(--line);">
+    </div>
     <div id="custReportSummary"></div>
+    <button class="btn btn-outline btn-block" style="margin-bottom:10px;" onclick="downloadCustReportExcel()">📊 Excel Download</button>
     <button class="btn btn-outline btn-block" id="custReportToggleBtn" style="margin-bottom:12px;" onclick="toggleCustReportList()">📂 Open Customer List</button>
     <div id="custReportList" style="display:none;"></div>
 
@@ -693,7 +706,7 @@
   <!-- BACKUP -->
   <section id="tab-backup" class="hide">
     <div class="summary-card">
-      <div class="summary-row"><span>App Version</span><span class="amt">v4.20.0</span></div>
+      <div class="summary-row"><span>App Version</span><span class="amt">v4.21.0</span></div>
       <div class="summary-row"><span>Bikes</span><span class="amt" id="bkBikes">0</span></div>
       <div class="summary-row"><span>Rentals</span><span class="amt" id="bkRentals">0</span></div>
       <div class="summary-row"><span>Expenses</span><span class="amt" id="bkExpenses">0</span></div>
@@ -776,7 +789,7 @@
 <button class="fab" id="fabBtn" onclick="handleFabClick()">+</button>
 
 <footer>
-  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.20.0</div>
+  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.21.0</div>
   <div style="margin-top:3px;">Data stored locally on this device · No internet needed</div>
 </footer>
 
@@ -1180,8 +1193,8 @@
 </div>
 
 <script>
-let __repSink; // report cards removed in V4.20.0; old calculations write here and are discarded
-const APP_VERSION = '4.20.0';
+let __repSink; // report cards removed in V4.21.0; old calculations write here and are discarded
+const APP_VERSION = '4.21.0';
 const STORAGE_KEY = 'massBikeV4_bikes';
 const INVOICE_COUNTER_KEY = 'massBikeV4_invoiceCounter';
 const RENTAL_KEY = 'massBikeV4_rentals';
@@ -2066,6 +2079,8 @@ function render(){
   document.getElementById('serviceDueSection').innerHTML = upcomingService.length
     ? `<div class="alert-card">
         <div class="alert-head">🛠️ Service Due</div>
+        ${alertToggleHead('service', `${upcomingService.length} service(s) due`)}
+        <div id="alertBody_service" style="display:${alertOpen.service?'':'none'};">
         ${upcomingService.map(m=>{
           const bike = bikes.find(b=>b.id===m.bikeId);
           let label = '';
@@ -2081,6 +2096,7 @@ function render(){
             <span class="amt" style="color:var(--rust);font-size:12px;">${label}</span>
           </div>`;
         }).join('')}
+        </div>
       </div>`
     : '';
 }
@@ -2330,7 +2346,7 @@ function clearExpensesAndMaint(){
   alert('✅ Expenses & Maintenance நீக்கப்பட்டது.');
 }
 
-// ===== CUSTOMER REPORT (v4.20.0) =====
+// ===== CUSTOMER REPORT (v4.21.0) =====
 let custReportFilter = 'all';
 let custReportOpen = false;   // default: Close
 function applyCustReportOpen(){
@@ -2359,6 +2375,45 @@ function custReportText(d){
   return `*MASS BIKE - Customer Report*\n\nCustomer\n${d.name}\nPhone\n${d.phone}\nBike\n${d.bike}\nRent Date\n${d.rentDate}\nReturn Date\n${d.returnDate}\nTotal Days\n${d.days}\nTotal Amount\n₹${d.amount}` +
     (d.paid ? `\nPaid\n₹${d.paid}` : '') + (d.balance ? `\nBalance\n₹${d.balance}` : '');
 }
+const alertOpen = {service:false, challan:false};   // default: Close
+function alertToggleHead(key, text){
+  return `<div class="summary-row" style="border:none;"><span>${escapeHTML(text)}</span></div>
+    <button class="btn btn-outline btn-sm btn-block" id="alertBtn_${key}" style="margin:6px 0;" onclick="toggleAlert('${key}')">${alertOpen[key] ? '📁 Close' : '📂 Open'}</button>`;
+}
+function toggleAlert(key){
+  alertOpen[key] = !alertOpen[key];
+  const body = document.getElementById('alertBody_'+key), btn = document.getElementById('alertBtn_'+key);
+  if(body) body.style.display = alertOpen[key] ? '' : 'none';
+  if(btn) btn.textContent = alertOpen[key] ? '📁 Close' : '📂 Open';
+}
+function onCustReportPeriod(){
+  const v = document.getElementById('custReportPeriod').value;
+  document.getElementById('custReportRange').style.display = v==='custom' ? 'flex' : 'none';
+  renderCustomerReport();
+}
+function custReportRange(){
+  const el = document.getElementById('custReportPeriod');
+  const v = el ? el.value : 'all';
+  const t = todayStr(); const y = +t.slice(0,4), m = +t.slice(5,7);
+  const pad = n => String(n).padStart(2,'0');
+  const lastDay = (yy,mm) => new Date(Date.UTC(yy, mm, 0)).getUTCDate();
+  if(v==='month'){ return {from:`${y}-${pad(m)}-01`, to:`${y}-${pad(m)}-${pad(lastDay(y,m))}`, label: monthName(y,m)}; }
+  if(v==='lastmonth'){ const ly = m===1 ? y-1 : y, lm = m===1 ? 12 : m-1; return {from:`${ly}-${pad(lm)}-01`, to:`${ly}-${pad(lm)}-${pad(lastDay(ly,lm))}`, label: monthName(ly,lm)}; }
+  if(v==='custom'){
+    const f = document.getElementById('custRepFrom').value, to = document.getElementById('custRepTo').value;
+    return {from:f||'', to:to||'', label: (f||to) ? `${f?formatDMY(f):'…'} – ${to?formatDMY(to):'…'}` : ''};
+  }
+  return {from:'', to:'', label:''};
+}
+function monthName(y,m){ return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1] + ' ' + y; }
+function downloadCustReportExcel(){
+  const datas = window.__custReportDatas || [];
+  if(!datas.length){ alert('Download செய்ய data இல்லை / No data'); return; }
+  const headers = ['Customer','Phone','Bike','Rent Date','Return Date','Status','Total Days','Total Amount','Paid','Balance'];
+  const rows = datas.map(({d})=>[d.name, d.phone, d.bike, d.rentDate, d.returnDate.replace(' (ongoing)',''), d.ongoing?'Ongoing':'Returned', d.days, d.amount, d.paid, d.balance]);
+  rows.push(['TOTAL','','','','','', '', roundMoney(datas.reduce((s,x)=>s+x.d.amount,0)), roundMoney(datas.reduce((s,x)=>s+x.d.paid,0)), roundMoney(datas.reduce((s,x)=>s+x.d.balance,0))]);
+  downloadCSVFile(`mass-bike-customer-report-${todayStr().replace(/-/g,'')}.csv`, rowsToCSV(headers, rows));
+}
 function setCustReportFilter(f){ custReportFilter = f; renderCustomerReport(); }
 function openCustomerReportFor(encoded){
   const q = decodeURIComponent(encoded||'');
@@ -2374,18 +2429,23 @@ function renderCustomerReport(){
   document.querySelectorAll('.cr-filter').forEach(b=>{ const on=b.dataset.cr===custReportFilter; b.classList.toggle('btn-primary',on); b.classList.toggle('btn-outline',!on); });
   const q = (document.getElementById('custReportSearch').value||'').trim().toLowerCase();
   const qDigits = q.replace(/\D/g,'');
+  const rng = custReportRange();
   let rentals = loadRentals().filter(r=>{
     if(custReportFilter !== 'all' && r.status !== custReportFilter) return false;
+    if(rng.from && (r.startDate||'') < rng.from) return false;
+    if(rng.to && (r.startDate||'') > rng.to) return false;
     if(!q) return true;
     return (r.customerName||'').toLowerCase().includes(q) ||
       (r.bikeName||'').toLowerCase().includes(q) ||
       (qDigits.length >= 3 && (r.customerPhone||'').replace(/\D/g,'').includes(qDigits));
   }).sort((a,b)=> (a.status==='active'?0:1)-(b.status==='active'?0:1) || (b.startDate||'').localeCompare(a.startDate||'') || b.id-a.id);
   const datas = rentals.map(r=>({r, d:custReportData(r)}));
+  window.__custReportDatas = datas;
   const totAmt = roundMoney(datas.reduce((s,x)=>s+x.d.amount,0));
   const totBal = roundMoney(datas.reduce((s,x)=>s+x.d.balance,0));
   document.getElementById('custReportSummary').innerHTML = datas.length ? `
     <div class="summary-card" style="margin-bottom:12px;">
+      ${rng.label ? `<div class="summary-row"><span>காலம் (Rent Date)</span><span class="amt">${rng.label}</span></div>` : ''}
       <div class="summary-row"><span>Rentals</span><span class="amt">${datas.length}</span></div>
       <div class="summary-row"><span>Total Amount</span><span class="amt amt-pos">₹${totAmt}</span></div>
       <div class="summary-row"><span>Total Balance</span><span class="amt ${totBal>0?'amt-neg':'amt-pos'}">₹${totBal}</span></div>
@@ -3543,7 +3603,7 @@ async function appRefresh(){
 }
 
 
-// ================= CHALLANS / FINES (V4.20.0) =================
+// ================= CHALLANS / FINES (V4.21.0) =================
 // e-Challan sites cannot be queried automatically from a phone-only app (government captcha, no public API),
 // so: (1) one tap opens the official site with the plate copied, and a weekly "check due" reminder shows in-app;
 // (2) when a challan is entered, the app finds which customer had that bike on that date.
@@ -3732,12 +3792,15 @@ function renderChallans(){
   document.getElementById('challanAlertSection').innerHTML = (pending.length || dueBikes.length)
     ? `<div class="alert-card">
         <div class="alert-head">🚨 Challan / Fine</div>
+        ${alertToggleHead('challan', `Pending ₹${pendingTotal} (${pending.length})${dueBikes.length ? ' · Check: '+dueBikes.length+' பைக்' : ''}`)}
+        <div id="alertBody_challan" style="display:${alertOpen.challan?'':'none'};">
         ${pending.slice(0,3).map(c=>`<div class="summary-row" style="border-bottom:1px solid #EFC3B7;align-items:flex-start;">
           <span>${escapeHTML(c.customerName||'')} · ${escapeHTML(c.plate||'')}<br><span style="font-size:11px;color:#8a8272;font-weight:400;">${formatDMY(c.date)}${c.reason ? ' · ' + escapeHTML(c.reason) : ''}</span><br><span class="amt" style="color:var(--rust);font-size:13px;">₹${c.amount}</span></span>
           <div style="display:flex;flex-direction:column;gap:6px;">${c.customerPhone ? `<button class="btn btn-primary btn-sm" onclick="challanWhatsApp(${c.id})">📲 Remind</button>` : ''}<button class="btn btn-outline btn-sm" onclick="collectChallan(${c.id})">✓ Collected</button></div>
         </div>`).join('')}
         ${pending.length > 3 ? `<div style="font-size:12px;padding:6px 0;">+ ${pending.length-3} more pending challans</div>` : ''}
         ${dueBikes.length ? `<div class="summary-row" style="align-items:center;"><span>🔎 e-Challan சரிபார்க்க வேண்டியவை: ${dueBikes.length} பைக்</span><button class="btn btn-outline btn-sm" onclick="selectMenuTab('challans')">Open</button></div>` : ''}
+        </div>
       </div>`
     : '';
 
