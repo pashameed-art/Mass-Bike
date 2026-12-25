@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
-<title>MASS BIKE V4.22.0</title>
+<title>MASS BIKE V4.23.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -717,7 +717,7 @@
   <!-- BACKUP -->
   <section id="tab-backup" class="hide">
     <div class="summary-card">
-      <div class="summary-row"><span>App Version</span><span class="amt">v4.22.0</span></div>
+      <div class="summary-row"><span>App Version</span><span class="amt">v4.23.0</span></div>
       <div class="summary-row"><span>Bikes</span><span class="amt" id="bkBikes">0</span></div>
       <div class="summary-row"><span>Rentals</span><span class="amt" id="bkRentals">0</span></div>
       <div class="summary-row"><span>Expenses</span><span class="amt" id="bkExpenses">0</span></div>
@@ -800,7 +800,7 @@
 <button class="fab" id="fabBtn" onclick="handleFabClick()">+</button>
 
 <footer>
-  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.22.0</div>
+  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.23.0</div>
   <div style="margin-top:3px;">Data stored locally on this device · No internet needed</div>
 </footer>
 
@@ -1024,6 +1024,43 @@
   </div>
 </div>
 
+<!-- BIKE SWAP MODAL (v4.23.0) -->
+<div class="overlay hide" id="swapModalOverlay">
+  <div class="modal">
+    <h3>🔄 Bike மாற்று (Swap)</h3>
+    <input type="hidden" id="swapRentalId">
+    <div class="field">
+      <label>Customer / இப்போதைய Bike</label>
+      <input type="text" id="swapInfo" disabled>
+    </div>
+    <div class="field">
+      <label>புதிய Bike (Available)</label>
+      <select id="swapNewBike" onchange="updateSwapCalc()"></select>
+    </div>
+    <div class="field">
+      <label>மாற்றிய தேதி (Swap Date)</label>
+      <input type="date" id="swapDate" onchange="updateSwapCalc()">
+    </div>
+    <div class="field">
+      <label>புதிய Bike ஒரு நாள் வாடகை (₹)</label>
+      <input type="number" id="swapRate" oninput="updateSwapCalc()">
+    </div>
+    <div class="field">
+      <label>பழைய Bike End KM (optional)</label>
+      <input type="text" id="swapEndKM" placeholder="e.g. 12500">
+    </div>
+    <div class="field">
+      <label>புதிய Bike Start KM (optional)</label>
+      <input type="text" id="swapStartKM" placeholder="e.g. 8300">
+    </div>
+    <div id="swapCalc" style="font-size:13px;line-height:1.6;background:#f3f0e8;border-radius:10px;padding:10px 12px;margin-bottom:10px;"></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeSwapModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveSwap()">🔄 மாற்று</button>
+    </div>
+  </div>
+</div>
+
 <!-- RETURN ENTRY MODAL -->
 <div class="overlay hide" id="returnModalOverlay">
   <div class="modal">
@@ -1207,8 +1244,8 @@
 </div>
 
 <script>
-let __repSink; // report cards removed in V4.22.0; old calculations write here and are discarded
-const APP_VERSION = '4.22.0';
+let __repSink; // report cards removed in V4.23.0; old calculations write here and are discarded
+const APP_VERSION = '4.23.0';
 const STORAGE_KEY = 'massBikeV4_bikes';
 const INVOICE_COUNTER_KEY = 'massBikeV4_invoiceCounter';
 const RENTAL_KEY = 'massBikeV4_rentals';
@@ -2270,12 +2307,14 @@ function rentalCardHTML(r){
             : ' · Total ₹'+r.totalAmount + (r.fine ? ' · Fine ₹'+r.fine : '') + (r.discount ? ' · Discount ₹'+r.discount : '') + ' · Paid ₹'+paymentsTotal + (r.received ? ' · Received ₹'+r.received : '') + ' · Balance ₹'+(r.balance!=null?r.balance:r.totalAmount)}
           ${isActive ? `<span class="due-tag ${isLongPending?'due-over':'due-ok'}">⏱ Running: ${runningLabel}</span>` : ''}
           ${!isActive ? `<br>Profit: ₹${profit}${kmTravelled!=null ? ' · KM Travelled: '+kmTravelled : ''}` : ''}
+          ${r.note ? `<br>📝 ${escapeHTML(r.note)}` : ''}
         </div>
       </div>
     </div>
     <div class="bike-actions">
       ${isActive
         ? `<button class="btn btn-primary btn-sm" onclick="openReturnModal(${r.id})">Return</button>
+           <button class="btn btn-outline btn-sm" onclick="openSwapModal(${r.id})">🔄 Bike மாற்று</button>
            <button class="btn btn-outline btn-sm" onclick="editActiveRental(${r.id})">✏️ Edit</button>
            <button class="btn btn-outline btn-sm" onclick="openAddPaymentModal(${r.id})">💰 Payment</button>
            <button class="btn btn-outline btn-sm" onclick="sendWhatsAppReminder(${r.id})">📲 Remind</button>
@@ -2344,7 +2383,106 @@ function clearExpensesAndMaint(){
   alert('✅ Expenses & Maintenance நீக்கப்பட்டது.');
 }
 
-// ===== BIKE HISTORY (v4.22.0) =====
+// ===== BIKE SWAP (v4.23.0) =====
+// பழைய rental: Swap தேதியில் "Returned" ஆக முடியும் (அந்த நாட்கள் × rate). அதே customer-க்கு
+// புதிய bike-இல் Swap தேதியிலிருந்து புதிய rental தொடங்கும். கட்டிய பணம் பழைய bike தொகையை விட
+// அதிகமாக இருந்தால், மீதி பணம் புதிய rental-க்கு (advance / payment) மாற்றப்படும்.
+function openSwapModal(id){
+  const r = loadRentals().find(x=>x.id===id && x.status==='active');
+  if(!r) return;
+  const avail = loadBikes().filter(b=>b.status==='available' && b.id!==r.bikeId);
+  if(!avail.length){ alert('மாற்றிக் கொடுக்க Available bike இல்லை.\n\nNo available bike to swap.'); return; }
+  const oldBike = loadBikes().find(b=>b.id===r.bikeId);
+  document.getElementById('swapRentalId').value = id;
+  document.getElementById('swapInfo').value = `${r.customerName} · ${r.bikeName}${oldBike&&oldBike.plate?' ('+oldBike.plate+')':''}`;
+  document.getElementById('swapNewBike').innerHTML = avail.map(b=>`<option value="${b.id}" data-rate="${b.rate||''}">${escapeHTML(b.name)} · ${escapeHTML(b.plate||'')}</option>`).join('');
+  document.getElementById('swapDate').value = todayStr();
+  document.getElementById('swapRate').value = r.rate || '';
+  document.getElementById('swapEndKM').value = '';
+  document.getElementById('swapStartKM').value = '';
+  updateSwapCalc();
+  document.getElementById('swapModalOverlay').classList.remove('hide');
+}
+function closeSwapModal(){ document.getElementById('swapModalOverlay').classList.add('hide'); }
+function updateSwapCalc(){
+  const r = loadRentals().find(x=>x.id===parseInt(document.getElementById('swapRentalId').value));
+  const el = document.getElementById('swapCalc');
+  if(!r || !el) return;
+  const d = document.getElementById('swapDate').value || todayStr();
+  if(d === r.startDate){
+    el.innerHTML = `ℹ️ Rent எடுத்த அதே நாளில் மாற்றுவதால், இந்த rental-இல் bike மட்டும் மாற்றப்படும் (பழைய bike-க்கு கட்டணம் இல்லை).`;
+    return;
+  }
+  const days = calcDays(r.startDate, d), amt = roundMoney(days*(r.rate||0)), paid = totalPaidSoFar(r);
+  el.innerHTML = `<b>பழைய bike கணக்கு:</b> ${formatDMY(r.startDate)} → ${formatDMY(d)} · ${days} நாள் × ₹${r.rate||0} = <b>₹${amt}</b><br>
+    கட்டியது: ₹${roundMoney(paid)} · ${paid>amt ? 'மீதி ₹'+roundMoney(paid-amt)+' புதிய bike-க்கு மாற்றப்படும்' : 'பாக்கி: <b>₹'+roundMoney(amt-paid)+'</b>'}<br>
+    <b>புதிய bike:</b> ${formatDMY(d)} முதல் ஓடும் (Return ஆகும்போது கணக்கு)`;
+}
+function saveSwap(){
+  const id = parseInt(document.getElementById('swapRentalId').value);
+  const newBikeId = parseInt(document.getElementById('swapNewBike').value);
+  const swapDate = document.getElementById('swapDate').value;
+  const rate = parseFloat(document.getElementById('swapRate').value) || 0;
+  const endKM = document.getElementById('swapEndKM').value.trim();
+  const startKM = document.getElementById('swapStartKM').value.trim();
+  const rentals = loadRentals(), bikes = loadBikes();
+  const r = rentals.find(x=>x.id===id && x.status==='active');
+  const nb = bikes.find(b=>b.id===newBikeId && b.status==='available');
+  const ob = r && bikes.find(b=>b.id===r.bikeId);
+  if(!r){ alert('Rental கிடைக்கவில்லை'); return; }
+  if(!nb){ alert('புதிய bike-ஐ தேர்ந்தெடுக்கவும் / Select new bike'); return; }
+  if(!swapDate){ alert('Swap தேதி கொடுக்கவும்'); return; }
+  if(swapDate < r.startDate){ alert(`Swap தேதி Rent Date (${formatDMY(r.startDate)})-க்கு முன்னால் இருக்கக்கூடாது!`); return; }
+  if(swapDate > todayStr()){ alert('Swap தேதி நாளைய / பிந்தைய தேதியாக இருக்கக்கூடாது!'); return; }
+  if(rate <= 0){ alert('புதிய bike வாடகை (rate) கொடுக்கவும்'); return; }
+  const oldLabel = `${r.bikeName}${ob&&ob.plate?' ('+ob.plate+')':''}`, newLabel = `${nb.name}${nb.plate?' ('+nb.plate+')':''}`;
+  const stamp = formatDMY(swapDate);
+  let updatedRentals;
+  if(swapDate === r.startDate){
+    // அதே நாள்: bike மட்டும் மாற்றம்
+    if(!confirm(`${r.customerName}: ${oldLabel} → ${newLabel}\n\nஅதே நாளில் மாற்றம் — bike மட்டும் மாற்றப்படும். தொடரவா?`)) return;
+    updatedRentals = rentals.map(x=>x.id===id ? {...x, bikeId:nb.id, bikeName:nb.name, rate, startKM: startKM || x.startKM, note: [x.note, `🔄 ${stamp}: ${oldLabel} → ${newLabel}`].filter(Boolean).join(' · ')} : x);
+  } else {
+    const days = calcDays(r.startDate, swapDate), total = roundMoney(days*(r.rate||0));
+    const paid = roundMoney(totalPaidSoFar(r));
+    if(!confirm(`${r.customerName}: ${oldLabel} → ${newLabel}\n\nபழைய bike: ${days} நாள் = ₹${total} (கட்டியது ₹${paid})\nபுதிய bike: ${stamp} முதல் ₹${rate}/நாள்\n\nதொடரவா?`)) return;
+    // கட்டிய பணம் அதிகமானால், மீதியை புதிய rental-க்கு மாற்று (cash மொத்தம் மாறாது)
+    let excess = roundMoney(paid - total);
+    let oldPayments = (r.payments||[]).map(p=>({...p})), oldAdvance = r.advance||0, newAdvance = 0;
+    const movedPayments = [];
+    for(let i=oldPayments.length-1; i>=0 && excess>0.004; i--){
+      const take = Math.min(excess, oldPayments[i].amount||0);
+      if(take<=0) continue;
+      movedPayments.unshift({id: Date.now()+i+1, amount: roundMoney(take), date: oldPayments[i].date, note: `Swap: ${oldLabel}-இலிருந்து மாற்றம்`});
+      oldPayments[i].amount = roundMoney((oldPayments[i].amount||0) - take);
+      excess = roundMoney(excess - take);
+    }
+    oldPayments = oldPayments.filter(p=>(p.amount||0) > 0);
+    if(excess > 0.004){ const take = Math.min(excess, oldAdvance); oldAdvance = roundMoney(oldAdvance - take); newAdvance = roundMoney(take); excess = roundMoney(excess - take); }
+    const oldR = {...r, payments: oldPayments, advance: oldAdvance};
+    const balance = roundMoney(total - totalPaidSoFar(oldR));
+    const closed = {...oldR, status:'returned', returnDate: swapDate, endKM, totalAmount: total, fine:0, discount:0, received:0, balance,
+      note: [r.note, `🔄 ${stamp}: ${newLabel}-க்கு மாற்றப்பட்டது`].filter(Boolean).join(' · ')};
+    const fresh = {
+      id: Date.now(), invoiceNo: getNextInvoiceNo(), bikeId: nb.id, bikeName: nb.name,
+      customerName: r.customerName, customerPhone: r.customerPhone,
+      startDate: swapDate, startKM, rate, advance: newAdvance, payments: movedPayments,
+      status: 'active', swappedFrom: r.id, note: `🔄 ${stamp}: ${oldLabel}-இலிருந்து மாற்றம்`
+    };
+    updatedRentals = rentals.map(x=>x.id===id ? closed : x).concat([fresh]);
+  }
+  const updatedBikes = bikes.map(b=>{
+    if(b.id===r.bikeId){ const u = {...b, status:'available'}; if(endKM) u.currentKM = endKM; return u; }
+    if(b.id===nb.id) return {...b, status:'rented'};
+    return b;
+  });
+  if(!transactionalSet([{key: RENTAL_KEY, value: updatedRentals}, {key: STORAGE_KEY, value: updatedBikes}])) return;
+  closeSwapModal();
+  render();
+  alert(`✅ ${r.customerName}: ${newLabel} கொடுக்கப்பட்டது.`);
+}
+
+// ===== BIKE HISTORY (v4.23.0) =====
 const bhOpen = {rent:true, maint:false};
 function openBikeHistory(id){
   selectMenuTab('bikehistory');
@@ -2408,7 +2546,7 @@ function renderBikeHistory(){
   body.innerHTML = h;
 }
 
-// ===== CUSTOMER REPORT (v4.22.0) =====
+// ===== CUSTOMER REPORT (v4.23.0) =====
 let custReportFilter = 'all';
 let custReportOpen = false;   // default: Close
 function applyCustReportOpen(){
@@ -4392,7 +4530,7 @@ setInterval(()=>{
 
 // Register the real same-origin service worker (sw.js) for genuine offline-first caching
 if('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')){
-  navigator.serviceWorker.register('./sw.js?v=4.22.0').catch(()=>{});
+  navigator.serviceWorker.register('./sw.js?v=4.23.0').catch(()=>{});
 }
 
 // Keep modal fields visible when the mobile keyboard opens
