@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
-<title>MASS BIKE V4.24.0</title>
+<title>MASS BIKE V4.25.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -614,6 +614,7 @@
       <button class="btn btn-outline btn-sm rental-filter" data-rental-filter="pending" onclick="setRentalFilter('pending')">💰 Pending</button>
       <button class="btn btn-outline btn-sm rental-filter" data-rental-filter="returned" onclick="setRentalFilter('returned')">Returned</button>
       <button class="btn btn-outline btn-sm rental-filter" data-rental-filter="long" onclick="setRentalFilter('long')">⏱ 29+ Days</button>
+      <button class="btn btn-outline btn-sm rental-filter" data-rental-filter="outside" onclick="setRentalFilter('outside')">🤝 வெளி Bike</button>
     </div>
     <div class="addbar">
       <button class="btn btn-primary btn-block" onclick="openRentModal()">+ New Rent Entry</button>
@@ -726,7 +727,7 @@
   <!-- BACKUP -->
   <section id="tab-backup" class="hide">
     <div class="summary-card">
-      <div class="summary-row"><span>App Version</span><span class="amt">v4.24.0</span></div>
+      <div class="summary-row"><span>App Version</span><span class="amt">v4.25.0</span></div>
       <div class="summary-row"><span>Bikes</span><span class="amt" id="bkBikes">0</span></div>
       <div class="summary-row"><span>Rentals</span><span class="amt" id="bkRentals">0</span></div>
       <div class="summary-row"><span>Expenses</span><span class="amt" id="bkExpenses">0</span></div>
@@ -809,7 +810,7 @@
 <button class="fab" id="fabBtn" onclick="handleFabClick()">+</button>
 
 <footer>
-  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.24.0</div>
+  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.25.0</div>
   <div style="margin-top:3px;">Data stored locally on this device · No internet needed</div>
 </footer>
 
@@ -1047,7 +1048,7 @@
   </div>
 </div>
 
-<!-- OWNER PAYMENT MODAL (v4.24.0) -->
+<!-- OWNER PAYMENT MODAL (v4.25.0) -->
 <div class="overlay hide" id="ownerPayOverlay">
   <div class="modal">
     <h3>💰 Owner-க்கு பணம் கொடுத்தது</h3>
@@ -1063,7 +1064,7 @@
   </div>
 </div>
 
-<!-- BIKE SWAP MODAL (v4.24.0) -->
+<!-- BIKE SWAP MODAL (v4.25.0) -->
 <div class="overlay hide" id="swapModalOverlay">
   <div class="modal">
     <h3>🔄 Bike மாற்று (Swap)</h3>
@@ -1283,8 +1284,8 @@
 </div>
 
 <script>
-let __repSink; // report cards removed in V4.24.0; old calculations write here and are discarded
-const APP_VERSION = '4.24.0';
+let __repSink; // report cards removed in V4.25.0; old calculations write here and are discarded
+const APP_VERSION = '4.25.0';
 const STORAGE_KEY = 'massBikeV4_bikes';
 const INVOICE_COUNTER_KEY = 'massBikeV4_invoiceCounter';
 const RENTAL_KEY = 'massBikeV4_rentals';
@@ -1758,6 +1759,10 @@ function render(){
   else if(rentalFilter==='pending'){ active=activePending; history=returnedPendingFilter; }
   else if(rentalFilter==='long'){
     active=activeAll.filter(r=>calcDays(r.startDate,todayStr())>=29); history=[];
+  }
+  else if(rentalFilter==='outside'){
+    const outIds = new Set(loadBikes().filter(b=>b.ownership==='outside').map(b=>b.id));
+    active = active.filter(r=>outIds.has(r.bikeId)); history = history.filter(r=>outIds.has(r.bikeId));
   }
 
   document.getElementById('activeRentalList').innerHTML = active.length
@@ -2338,9 +2343,10 @@ function rentalCardHTML(r){
   return `
   <div class="bike-card">
     <div class="bike-left">
-      <div class="bike-icon">${isActive ? '🔑' : '✅'}</div>
+      <div class="bike-icon">${cardBike && cardBike.ownership==='outside' ? '🤝' : (isActive ? '🔑' : '✅')}</div>
       <div class="bike-info">
         <div class="name">${escapeHTML(bikeLabel)} · ${escapeHTML(r.customerName)}</div>
+        ${cardBike && cardBike.ownership==='outside' ? `<div><span class="due-tag due-over" style="margin:0 0 6px;">🤝 வெளி Bike · ${escapeHTML(cardBike.ownerName||'Owner')}</span></div>` : ''}
         <div class="plate-no">${escapeHTML(r.customerPhone || '-')}${!isActive ? ' · '+escapeHTML(getInvoiceNumber(r)) : ''}</div>
         <div class="meta">
           ${formatDMY(r.startDate)} ${isActive ? '' : '→ '+formatDMY(r.returnDate)}
@@ -2426,7 +2432,7 @@ function clearExpensesAndMaint(){
   alert('✅ Expenses & Maintenance நீக்கப்பட்டது.');
 }
 
-// ===== OUTSIDE BIKES / OWNERS (v4.24.0) =====
+// ===== OUTSIDE BIKES / OWNERS (v4.25.0) =====
 // வெளி bike: bike.ownership='outside', ownerName, ownerPhone, ownerMonthly (₹/மாதம்), ownerFrom, ownerTo.
 // Owner-க்கு கட்டணம் = ஒவ்வொரு மாதமும் (அந்த மாதத்தில் வைத்திருந்த நாட்கள் / அந்த மாத நாட்கள்) × மாத வாடகை.
 // முழு மாதம் வைத்திருந்தால் சரியாக மாத வாடகை. Owner-க்கு கொடுத்த பணம்: massBikeV4_ownerPays.
@@ -2575,7 +2581,7 @@ function ownerWhatsApp(i){
   window.open('https://wa.me/' + (o.phone ? waPhone(o.phone) : '') + '?text=' + encodeURIComponent(L.join('\n')), '_blank');
 }
 
-// ===== BIKE SWAP (v4.24.0) =====
+// ===== BIKE SWAP (v4.25.0) =====
 // பழைய rental: Swap தேதியில் "Returned" ஆக முடியும் (அந்த நாட்கள் × rate). அதே customer-க்கு
 // புதிய bike-இல் Swap தேதியிலிருந்து புதிய rental தொடங்கும். கட்டிய பணம் பழைய bike தொகையை விட
 // அதிகமாக இருந்தால், மீதி பணம் புதிய rental-க்கு (advance / payment) மாற்றப்படும்.
@@ -2674,7 +2680,7 @@ function saveSwap(){
   alert(`✅ ${r.customerName}: ${newLabel} கொடுக்கப்பட்டது.`);
 }
 
-// ===== BIKE HISTORY (v4.24.0) =====
+// ===== BIKE HISTORY (v4.25.0) =====
 const bhOpen = {rent:true, maint:false};
 function openBikeHistory(id){
   selectMenuTab('bikehistory');
@@ -2739,7 +2745,7 @@ function renderBikeHistory(){
   body.innerHTML = h;
 }
 
-// ===== CUSTOMER REPORT (v4.24.0) =====
+// ===== CUSTOMER REPORT (v4.25.0) =====
 let custReportFilter = 'all';
 let custReportOpen = false;   // default: Close
 function applyCustReportOpen(){
@@ -4734,7 +4740,7 @@ setInterval(()=>{
 
 // Register the real same-origin service worker (sw.js) for genuine offline-first caching
 if('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')){
-  navigator.serviceWorker.register('./sw.js?v=4.24.0').catch(()=>{});
+  navigator.serviceWorker.register('./sw.js?v=4.25.0').catch(()=>{});
 }
 
 // Keep modal fields visible when the mobile keyboard opens
