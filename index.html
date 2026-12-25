@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
-<title>MASS BIKE V4.27.0</title>
+<title>MASS BIKE V4.28.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -522,6 +522,7 @@
   <section id="tab-dashboard">
     <div id="longPendingSection"></div>
     <div id="serviceDueSection"></div>
+    <div id="fineDueSection"></div>
     <div id="challanAlertSection"></div>
     <div class="section-title">📋 Customer Report</div>
     <div class="searchbar">
@@ -670,6 +671,8 @@
   <!-- CHALLANS -->
   <section id="tab-challans" class="hide">
     <div id="challanSummary"></div>
+    <div class="section-title">📋 Fine Check Report (Rental வாரியாக)</div>
+    <div id="fineReport"></div>
     <div class="section-title">🔎 e-Challan சரிபார்ப்பு (வாரம் ஒருமுறை)</div>
     <div id="challanCheckList"></div>
     <div class="addbar">
@@ -728,7 +731,7 @@
   <!-- BACKUP -->
   <section id="tab-backup" class="hide">
     <div class="summary-card">
-      <div class="summary-row"><span>App Version</span><span class="amt">v4.27.0</span></div>
+      <div class="summary-row"><span>App Version</span><span class="amt">v4.28.0</span></div>
       <div class="summary-row"><span>Bikes</span><span class="amt" id="bkBikes">0</span></div>
       <div class="summary-row"><span>Rentals</span><span class="amt" id="bkRentals">0</span></div>
       <div class="summary-row"><span>Expenses</span><span class="amt" id="bkExpenses">0</span></div>
@@ -811,7 +814,7 @@
 <button class="fab" id="fabBtn" onclick="handleFabClick()">+</button>
 
 <footer>
-  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.27.0</div>
+  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.28.0</div>
   <div style="margin-top:3px;">Data stored locally on this device · No internet needed</div>
 </footer>
 
@@ -1050,7 +1053,7 @@
   </div>
 </div>
 
-<!-- OWNER PAYMENT MODAL (v4.27.0) -->
+<!-- OWNER PAYMENT MODAL (v4.28.0) -->
 <div class="overlay hide" id="ownerPayOverlay">
   <div class="modal">
     <h3>💰 Owner-க்கு பணம் கொடுத்தது</h3>
@@ -1066,7 +1069,35 @@
   </div>
 </div>
 
-<!-- CUSTOMER TRANSFER MODAL (v4.27.0) -->
+<!-- FINE CHECK MODAL (v4.28.0) -->
+<div class="overlay hide" id="fineModalOverlay">
+  <div class="modal">
+    <h3>🔎 Fine இருக்கா?</h3>
+    <input type="hidden" id="fcRentalId">
+    <div id="fcInfo" style="font-size:13px;line-height:1.7;background:#f3f0e8;border-radius:10px;padding:10px 12px;margin-bottom:10px;"></div>
+    <div style="display:flex;gap:8px;margin-bottom:12px;">
+      <button class="btn btn-primary btn-sm" style="flex:1;" onclick="openFineSite('carinfo')">🔎 CarInfo திற</button>
+      <button class="btn btn-outline btn-sm" style="flex:1;" onclick="openFineSite('gov')">🏛️ Parivahan திற</button>
+    </div>
+    <div id="fcCopied" style="font-size:12px;color:#6f786f;margin-bottom:10px;"></div>
+    <div id="fcAsk" style="display:flex;gap:8px;margin-bottom:10px;">
+      <button class="btn btn-outline" style="flex:1;" onclick="saveFineNone()">✅ Fine இல்லை</button>
+      <button class="btn btn-danger" style="flex:1;" onclick="showFineForm()">🚨 Fine இருக்கு</button>
+    </div>
+    <div id="fcForm" class="hide">
+      <div class="field"><label>Fine தொகை (₹)</label><input type="number" id="fcAmount" placeholder="e.g. 500"></div>
+      <div class="field"><label>Challan-இல் உள்ள தேதி</label><input type="date" id="fcDate"></div>
+      <div class="field"><label>காரணம் (optional)</label><input type="text" id="fcReason" placeholder="e.g. Helmet இல்லை"></div>
+      <div class="field"><label>Challan எண் (optional)</label><input type="text" id="fcNo"></div>
+      <div class="field hide" id="fcBilledBox"><label id="fcBilledLabel"></label>
+        <select id="fcBilled"><option value="">தேர்ந்தெடுக்கவும்</option><option value="yes">ஆம், அதே fine தான் (மீண்டும் வசூலிக்க வேண்டாம்)</option><option value="no">இல்லை, இது வேறு fine</option></select></div>
+      <button class="btn btn-primary btn-block" style="margin-bottom:10px;" onclick="saveFineFound()">🚨 Fine பதிவு செய்</button>
+    </div>
+    <button class="btn btn-outline btn-block" onclick="closeFineCheck()">பிறகு பார்க்கிறேன்</button>
+  </div>
+</div>
+
+<!-- CUSTOMER TRANSFER MODAL (v4.28.0) -->
 <div class="overlay hide" id="transferModalOverlay">
   <div class="modal">
     <h3>👤 ஆள் மாற்று (Transfer)</h3>
@@ -1088,7 +1119,7 @@
   </div>
 </div>
 
-<!-- BIKE SWAP MODAL (v4.27.0) -->
+<!-- BIKE SWAP MODAL (v4.28.0) -->
 <div class="overlay hide" id="swapModalOverlay">
   <div class="modal">
     <h3>🔄 Bike மாற்று (Swap)</h3>
@@ -1308,8 +1339,8 @@
 </div>
 
 <script>
-let __repSink; // report cards removed in V4.27.0; old calculations write here and are discarded
-const APP_VERSION = '4.27.0';
+let __repSink; // report cards removed in V4.28.0; old calculations write here and are discarded
+const APP_VERSION = '4.28.0';
 const STORAGE_KEY = 'massBikeV4_bikes';
 const INVOICE_COUNTER_KEY = 'massBikeV4_invoiceCounter';
 const RENTAL_KEY = 'massBikeV4_rentals';
@@ -2461,7 +2492,7 @@ function clearExpensesAndMaint(){
   alert('✅ Expenses & Maintenance நீக்கப்பட்டது.');
 }
 
-// ===== OUTSIDE BIKES / OWNERS (v4.27.0) =====
+// ===== OUTSIDE BIKES / OWNERS (v4.28.0) =====
 // வெளி bike: bike.ownership='outside', ownerName, ownerPhone, ownerMonthly (₹/மாதம்), ownerFrom, ownerTo.
 // Owner-க்கு கட்டணம் = ஒவ்வொரு மாதமும் (அந்த மாதத்தில் வைத்திருந்த நாட்கள் / அந்த மாத நாட்கள்) × மாத வாடகை.
 // முழு மாதம் வைத்திருந்தால் சரியாக மாத வாடகை. Owner-க்கு கொடுத்த பணம்: massBikeV4_ownerPays.
@@ -2469,7 +2500,7 @@ const OWNER_PAY_KEY = 'massBikeV4_ownerPays';
 function loadOwnerPays(){ try{ const v = JSON.parse(localStorage.getItem(OWNER_PAY_KEY)||'[]'); return Array.isArray(v)?v:[]; }catch(e){ return []; } }
 function saveOwnerPays(list){ return safeSet(OWNER_PAY_KEY, list, true); }
 function ownerKeyOf(b){ const ph = (b.ownerPhone||'').replace(/\D/g,''); return ph ? 'p'+ph : 'n'+(b.ownerName||'owner').trim().toLowerCase(); }
-// Owner அடையாளம்: ownerId ஒருமுறை அமைந்தால் பெயர் / phone மாறினாலும் மாறாது (v4.27.0)
+// Owner அடையாளம்: ownerId ஒருமுறை அமைந்தால் பெயர் / phone மாறினாலும் மாறாது (v4.28.0)
 function ownerIdOf(b){ return b.ownerId || ownerKeyOf(b); }
 const ownerNorm = n => String(n||'').trim().toLowerCase().replace(/\s+/g,' ');
 const ownerDigits = x => String(x||'').replace(/\D/g,'');
@@ -2687,7 +2718,7 @@ function ownerWhatsApp(i){
   window.open('https://wa.me/' + (o.phone ? waPhone(o.phone) : '') + '?text=' + encodeURIComponent(L.join('\n')), '_blank');
 }
 
-// ===== BIKE SWAP (v4.27.0) =====
+// ===== BIKE SWAP (v4.28.0) =====
 // பழைய rental: Swap தேதியில் "Returned" ஆக முடியும் (அந்த நாட்கள் × rate). அதே customer-க்கு
 // புதிய bike-இல் Swap தேதியிலிருந்து புதிய rental தொடங்கும். கட்டிய பணம் பழைய bike தொகையை விட
 // அதிகமாக இருந்தால், மீதி பணம் புதிய rental-க்கு (advance / payment) மாற்றப்படும்.
@@ -2738,7 +2769,7 @@ function splitExcess(r, excess, note){
   return {oldPayments, oldAdvance, movedPayments, newAdvance};
 }
 
-// ===== CUSTOMER TRANSFER (v4.27.0) =====
+// ===== CUSTOMER TRANSFER (v4.28.0) =====
 // அதே bike: முதல் ஆளின் கணக்கு மாற்றிய தேதியில் முடியும், புதிய ஆளுக்கு அதே தேதியிலிருந்து புதிய rental.
 function trCalc(){
   const r = loadRentals().find(x=>x.id===parseInt(document.getElementById('trRentalId').value) && x.status==='active');
@@ -2852,7 +2883,7 @@ function saveSwap(){
   alert(`✅ ${r.customerName}: ${newLabel} கொடுக்கப்பட்டது.`);
 }
 
-// ===== BIKE HISTORY (v4.27.0) =====
+// ===== BIKE HISTORY (v4.28.0) =====
 const bhOpen = {rent:true, maint:false};
 function openBikeHistory(id){
   selectMenuTab('bikehistory');
@@ -2917,7 +2948,7 @@ function renderBikeHistory(){
   body.innerHTML = h;
 }
 
-// ===== CUSTOMER REPORT (v4.27.0) =====
+// ===== CUSTOMER REPORT (v4.28.0) =====
 let custReportFilter = 'all';
 let custReportOpen = false;   // default: Close
 function applyCustReportOpen(){
@@ -3571,6 +3602,7 @@ function saveReturnEntry(){
 
   closeReturnModal();
   render();
+  openFineCheck(rentalId);
 }
 
 document.getElementById('rentModalOverlay').addEventListener('click', (e)=>{
@@ -4174,6 +4206,7 @@ function resetAllData(){
     localStorage.removeItem(CHALLAN_KEY);
     localStorage.removeItem(JF_KEY);
     localStorage.removeItem(OWNER_PAY_KEY);
+    localStorage.removeItem(FINE_KEY);
     localStorage.removeItem(CHALLAN_CHECK_KEY);
   }catch(e){}
 
@@ -4557,7 +4590,119 @@ function challanCardHTML(c){
     </div>
   </div>`;
 }
+// ===== FINE CHECK + REPORT (v4.28.0) =====
+// ஒவ்வொரு rental முடிந்ததும் ஒரு முறை, Return ஆகி 7 நாள் கழித்து இன்னொரு முறை.
+// massBikeV4_fineChecks = [{id, rentalId, date, result:'none'|'fine', amount, challanId, customerName, customerPhone, bikeName, plate, startDate, returnDate}]
+const FINE_KEY = 'massBikeV4_fineChecks', FINE_RECHECK_DAYS = 7, FINE_WINDOW_DAYS = 45;
+const CARINFO_URL = 'https://www.carinfo.app/challan-search';
+let fineReportOpen = false, fineDueOpen = false;
+function loadFineChecks(){ try{ const a = JSON.parse(localStorage.getItem(FINE_KEY)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+function saveFineChecks(list){ return safeSet(FINE_KEY, list, true); }
+const dayDiff = (a,b) => Math.round((Date.parse(b)-Date.parse(a))/86400000);
+function fineStage(r, checks){
+  if(r.status!=='returned' || !r.returnDate) return '';
+  const age = dayDiff(r.returnDate, todayStr()); if(age > FINE_WINDOW_DAYS) return '';
+  const mine = checks.filter(c=>c.rentalId===r.id);
+  if(!mine.length) return 'first';
+  if(age >= FINE_RECHECK_DAYS && !mine.some(c=>dayDiff(r.returnDate, c.date) >= FINE_RECHECK_DAYS)) return 'second';
+  return '';
+}
+function fineDueList(){
+  const checks = loadFineChecks();
+  return loadRentals().map(r=>({r, stage:fineStage(r,checks)})).filter(x=>x.stage)
+    .sort((a,b)=>(b.r.returnDate||'').localeCompare(a.r.returnDate||''));
+}
+function finePlate(r){ const b = loadBikes().find(x=>x.id===r.bikeId); return b ? b.plate : ''; }
+function openFineCheck(id){
+  const r = loadRentals().find(x=>x.id===id && x.status==='returned'); if(!r) return;
+  const old = loadFineChecks().filter(c=>c.rentalId===id && c.result==='fine');
+  document.getElementById('fcRentalId').value = id;
+  document.getElementById('fcInfo').innerHTML = `<b>${escapeHTML(r.bikeName||'')} · ${escapeHTML(finePlate(r)||'எண் இல்லை')}</b><br>${escapeHTML(r.customerName||'-')}<br>${formatDMY(r.startDate)} → ${formatDMY(r.returnDate)}<br><span style="color:var(--rust);">இந்த தேதிகளுக்குள் வந்த fine மட்டும் இவருடையது.</span>${old.length ? `<br>ஏற்கனவே பதிவானது: ${old.map(c=>'₹'+c.amount).join(', ')} (புதியது இருந்தால் மட்டும் சேர்க்கவும்)` : ''}`;
+  document.getElementById('fcCopied').textContent = 'பட்டனை அழுத்தினால் bike எண் copy ஆகும். அங்கே Paste செய்து பாருங்கள்.';
+  ['fcAmount','fcReason','fcNo','fcBilled'].forEach(k=>{ document.getElementById(k).value=''; });
+  const d = document.getElementById('fcDate'); d.min = r.startDate; d.max = r.returnDate; d.value = '';
+  document.getElementById('fcBilledBox').classList.toggle('hide', !(r.fine>0));
+  document.getElementById('fcBilledLabel').textContent = `Return-இல் ஏற்கனவே ₹${r.fine||0} Fine போட்டிருக்கிறீர்கள். இது அதே fine-ஆ?`;
+  document.getElementById('fcForm').classList.add('hide');
+  document.getElementById('fcAsk').style.display = 'flex';
+  document.getElementById('fineModalOverlay').classList.remove('hide');
+}
+function closeFineCheck(){ document.getElementById('fineModalOverlay').classList.add('hide'); }
+function showFineForm(){ document.getElementById('fcForm').classList.remove('hide'); document.getElementById('fcAsk').style.display = 'none'; }
+function openFineSite(site){
+  const r = loadRentals().find(x=>x.id===parseInt(document.getElementById('fcRentalId').value)); if(!r) return;
+  const plate = finePlate(r).replace(/\s+/g,''), el = document.getElementById('fcCopied');
+  if(!plate){ alert('இந்த bike-இன் எண் கிடைக்கவில்லை'); return; }
+  el.textContent = `Bike எண்: ${plate}. பார்த்துவிட்டு இங்கே திரும்பி வந்து பதில் அழுத்துங்கள்.`;
+  try{ if(navigator.clipboard) navigator.clipboard.writeText(plate).then(()=>{ el.textContent = `✅ ${plate} copy ஆனது. பார்த்துவிட்டு இங்கே திரும்பி வந்து பதில் அழுத்துங்கள்.`; }).catch(()=>{}); }catch(e){}
+  window.open(site==='gov' ? ECHALLAN_URL : CARINFO_URL, '_blank');
+}
+function addFineCheck(r, extra){
+  const ok = saveFineChecks(loadFineChecks().concat([{id:Date.now(), rentalId:r.id, date:todayStr(), customerName:r.customerName||'', customerPhone:r.customerPhone||'', bikeName:r.bikeName||'', plate:finePlate(r), startDate:r.startDate, returnDate:r.returnDate, amount:0, ...extra}]));
+  if(ok){ const o = loadChallanChecks(); o[r.bikeId] = todayStr(); saveChallanChecks(o); }
+  return ok;
+}
+function saveFineNone(){
+  const r = loadRentals().find(x=>x.id===parseInt(document.getElementById('fcRentalId').value)); if(!r) return;
+  if(!addFineCheck(r, {result:'none'})) return;
+  closeFineCheck(); render();
+}
+function saveFineFound(){
+  const r = loadRentals().find(x=>x.id===parseInt(document.getElementById('fcRentalId').value)); if(!r) return;
+  const v = k => document.getElementById(k).value.trim(), amount = roundMoney(parseFloat(v('fcAmount'))||0), date = v('fcDate');
+  if(amount <= 0){ alert('Fine தொகை கொடுக்கவும்'); return; }
+  if(!date){ alert('Challan-இல் உள்ள தேதியைக் கொடுக்கவும்'); return; }
+  if(date < r.startDate || date > r.returnDate){ alert(`இந்த தேதி ${r.customerName} வைத்திருந்த நாட்களில் (${formatDMY(r.startDate)} → ${formatDMY(r.returnDate)}) இல்லை.\n\nவேறு ஆளின் fine என்றால் Challans பக்கத்தில் "+ Add Challan / Fine" மூலம் சேர்க்கவும்.`); return; }
+  if(r.fine>0 && !v('fcBilled')){ alert('Return-இல் போட்ட அதே fine-ஆ என்று தேர்ந்தெடுக்கவும்'); return; }
+  const no = v('fcNo'), list = loadChallans();
+  if(no && list.some(c=>String(c.challanNo||'').trim().toLowerCase()===no.toLowerCase())){ alert('இந்த Challan எண் ஏற்கனவே பதிவாகி இருக்கிறது'); return; }
+  let challanId = null;
+  if(v('fcBilled')!=='yes'){
+    challanId = Date.now();
+    list.push({id:challanId, bikeId:r.bikeId, bikeName:r.bikeName, plate:finePlate(r), date, amount, reason:v('fcReason'), challanNo:no, customerName:r.customerName, customerPhone:r.customerPhone, rentalId:r.id, status:'pending'});
+    if(!saveChallans(list)) return;
+  }
+  if(!addFineCheck(r, {result:'fine', amount, challanId, fineDate:date, billed: v('fcBilled')==='yes'})) return;
+  closeFineCheck(); render();
+}
+function deleteFineCheck(id){
+  const c = loadFineChecks().find(x=>x.id===id); if(!c) return;
+  if(!confirm(`${c.customerName} · ${c.plate}\nஇந்த check பதிவை நீக்கவா?${c.challanId ? '\n\n(Challan Log-இல் உள்ள fine நீங்காது. தேவைப்பட்டால் அங்கே தனியாக நீக்கவும்.)' : ''}`)) return;
+  saveFineChecks(loadFineChecks().filter(x=>x.id!==id)); render();
+}
+function fineResultText(c){
+  if(c.result!=='fine') return '✅ Fine இல்லை';
+  if(c.billed) return `🚨 ₹${c.amount} · Return bill-இல் சேர்ந்தது`;
+  const ch = loadChallans().find(x=>x.id===c.challanId);
+  return `🚨 ₹${ch ? ch.amount : c.amount} · ${ch ? (ch.status==='pending' ? 'வசூல் பாக்கி' : 'வசூலானது') : 'Challan நீக்கப்பட்டது'}`;
+}
+function shareFineReport(){
+  const list = loadFineChecks().slice().sort((a,b)=>b.id-a.id).slice(0,30); if(!list.length) return;
+  const L = [`*MASS BIKE - Fine Check Report* (${formatDMY(todayStr())})`,''];
+  list.forEach(c=>L.push(`• ${c.bikeName} ${c.plate} · ${c.customerName}`, `  ${formatDMY(c.startDate)} → ${formatDMY(c.returnDate)} · பார்த்தது ${formatDMY(c.date)}`, `  ${fineResultText(c)}`));
+  window.open('https://wa.me/?text=' + encodeURIComponent(L.join('\n')), '_blank');
+}
+function toggleFineReport(){ fineReportOpen = !fineReportOpen; renderFineChecks(); }
+function toggleFineDue(){ fineDueOpen = !fineDueOpen; renderFineChecks(); }
+function renderFineChecks(){
+  const due = fineDueList(), checks = loadFineChecks().slice().sort((a,b)=>b.id-a.id);
+  const dueRow = ({r,stage}) => `<div class="summary-row" style="border-bottom:1px solid #EFC3B7;align-items:center;"><span>${escapeHTML(r.bikeName||'')} (${escapeHTML(finePlate(r))}) · ${escapeHTML(r.customerName||'')}<br><span style="font-size:11px;color:#8a8272;font-weight:400;">Return: ${formatDMY(r.returnDate)} · ${stage==='first' ? 'இன்னும் பார்க்கவில்லை' : '7 நாள் ஆச்சு, மீண்டும் பார்க்கவும்'}</span></span><button class="btn btn-primary btn-sm" onclick="openFineCheck(${r.id})">🔎 பார்</button></div>`;
+  document.getElementById('fineDueSection').innerHTML = due.length ? `<div class="alert-card">
+      <div class="alert-head">🔎 Fine பார்க்க வேண்டியவை</div>
+      <div class="summary-row" style="border:none;"><span>${due.length} rental(s) முடிந்தது, fine பார்க்கவும்</span></div>
+      <button class="btn btn-outline btn-sm btn-block" style="margin:6px 0;" onclick="toggleFineDue()">${fineDueOpen?'📁 Close':'📂 Open'}</button>
+      ${fineDueOpen ? due.map(dueRow).join('') : ''}
+    </div>` : '';
+  const fines = checks.filter(c=>c.result==='fine'), row=(k,v)=>`<div class="summary-row"><span>${k}</span><span class="amt">${v}</span></div>`;
+  document.getElementById('fineReport').innerHTML = `<div class="summary-card" style="margin-bottom:12px;">
+      ${row('பார்க்க வேண்டியது', due.length)}${row('பார்த்தது', checks.length)}${row('✅ Fine இல்லை', checks.length-fines.length)}${row('🚨 Fine இருந்தது', fines.length)}
+    </div>
+    ${due.length ? `<div class="alert-card">${due.map(dueRow).join('')}</div>` : ''}
+    ${checks.length ? `<div style="display:flex;gap:8px;margin-bottom:12px;"><button class="btn btn-outline btn-sm" style="flex:1;" onclick="toggleFineReport()">${fineReportOpen?'📁 Close':'📂 Open'} Report (${checks.length})</button><button class="btn btn-outline btn-sm" style="flex:1;" onclick="shareFineReport()">📲 WhatsApp</button></div>` : ''}
+    ${fineReportOpen ? checks.map(c=>`<div class="bike-card"><div class="bike-left"><div class="bike-info"><div class="name">${escapeHTML(c.bikeName)} (${escapeHTML(c.plate)}) · ${escapeHTML(c.customerName)}</div><div class="meta">${formatDMY(c.startDate)} → ${formatDMY(c.returnDate)}<br>பார்த்த தேதி: ${formatDMY(c.date)}<br><b>${escapeHTML(fineResultText(c))}</b></div></div></div><div class="bike-actions"><button class="btn btn-outline btn-sm" onclick="deleteFineCheck(${c.id})">🗑️</button></div></div>`).join('') : ''}`;
+}
 function renderChallans(){
+  renderFineChecks();
   const bikes = loadBikes().filter(b=>b.status!=='sold');
   const challans = loadChallans();
   const pending = challans.filter(c=>c.status === 'pending');
@@ -4627,7 +4772,8 @@ function bikeBackupData(){
     challans: loadChallans(),
     jafer: jfLoad(),
     challanChecks: loadChallanChecks(),
-    ownerPays: loadOwnerPays()
+    ownerPays: loadOwnerPays(),
+    fineChecks: loadFineChecks()
   };
 }
 // Active Rentals தவிர மற்ற எல்லா data-வையும் நீக்கும். Bikes, Settings, Invoice counter தொடப்படாது.
@@ -4654,6 +4800,7 @@ function cleanOldData(){
   saveMaintList([], true);
   saveChallans([]);
   saveChallanChecks({});
+  saveFineChecks([]);
   alert('✅ முடிந்தது. Active Rentals ' + keep.length + ' மட்டும் உள்ளன.');
   try{ render(); }catch(e){ location.reload(); }
 }
@@ -4703,6 +4850,7 @@ function applyBackupData(data){
   if(Array.isArray(data.challans)) saveChallans(data.challans.filter(c => c && typeof c === 'object' && c.id != null && /^\d{4}-\d{2}-\d{2}$/.test(String(c.date||''))));
   if(data.challanChecks && typeof data.challanChecks === 'object' && !Array.isArray(data.challanChecks)) saveChallanChecks(data.challanChecks);
   if(data.jafer && typeof data.jafer === 'object' && !Array.isArray(data.jafer)) jfPut(data.jafer);
+  if(Array.isArray(data.fineChecks)) saveFineChecks(data.fineChecks.filter(c => c && typeof c === 'object' && c.id != null && c.rentalId != null && /^\d{4}-\d{2}-\d{2}$/.test(String(c.date||''))));
   if(Array.isArray(data.ownerPays)) saveOwnerPays(data.ownerPays.filter(p => p && typeof p === 'object' && p.id != null && p.ownerKey));
   (data.rentals || []).forEach(r => bumpInvoiceCounterIfNeeded(r && r.invoiceNo));
   alert('Restore complete!');
@@ -4952,7 +5100,7 @@ setInterval(()=>{
 
 // Register the real same-origin service worker (sw.js) for genuine offline-first caching
 if('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')){
-  navigator.serviceWorker.register('./sw.js?v=4.27.0').catch(()=>{});
+  navigator.serviceWorker.register('./sw.js?v=4.28.0').catch(()=>{});
 }
 
 // Keep modal fields visible when the mobile keyboard opens
