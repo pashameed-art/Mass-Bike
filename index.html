@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
-<title>MASS BIKE V4.26.0</title>
+<title>MASS BIKE V4.27.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -696,6 +696,7 @@
         <div class="summary-row"><span id="repFilterLabel">All Time</span><span></span></div>
         <div class="summary-row"><span>Total Income (Rentals)</span><span class="amt amt-pos" id="repIncome">₹0</span></div>
         <div class="summary-row"><span>Total Expenses</span><span class="amt amt-neg" id="repExpenses">₹0</span></div>
+        <div class="summary-row" id="repOwnerRow" style="display:none;"><span>🤝 Owner வாடகை (வெளி Bike)</span><span class="amt amt-neg" id="repOwner">₹0</span></div>
         <div class="summary-row"><span>Net Profit / Loss</span><span class="amt" id="repNet">₹0</span></div>
       </div>
       <div class="section-title">Monthly Report</div>
@@ -727,7 +728,7 @@
   <!-- BACKUP -->
   <section id="tab-backup" class="hide">
     <div class="summary-card">
-      <div class="summary-row"><span>App Version</span><span class="amt">v4.26.0</span></div>
+      <div class="summary-row"><span>App Version</span><span class="amt">v4.27.0</span></div>
       <div class="summary-row"><span>Bikes</span><span class="amt" id="bkBikes">0</span></div>
       <div class="summary-row"><span>Rentals</span><span class="amt" id="bkRentals">0</span></div>
       <div class="summary-row"><span>Expenses</span><span class="amt" id="bkExpenses">0</span></div>
@@ -810,7 +811,7 @@
 <button class="fab" id="fabBtn" onclick="handleFabClick()">+</button>
 
 <footer>
-  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.26.0</div>
+  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.27.0</div>
   <div style="margin-top:3px;">Data stored locally on this device · No internet needed</div>
 </footer>
 
@@ -860,7 +861,8 @@
     <div id="ownerFields" class="hide" style="background:#f3f0e8;border-radius:12px;padding:10px 12px 2px;margin-bottom:12px;">
       <div class="field"><label>Owner பெயர்</label><input type="text" id="fOwnerName" placeholder="e.g. Raja Rentals"></div>
       <div class="field"><label>Owner Phone</label><input type="tel" id="fOwnerPhone" placeholder="10 digit"></div>
-      <div class="field"><label>Owner-க்கு மாத வாடகை (₹ / மாதம்)</label><input type="number" id="fOwnerMonthly" placeholder="e.g. 1500"></div>
+      <div class="field"><label>Owner-க்கு மாத வாடகை (₹ / மாதம்)</label><input type="number" id="fOwnerMonthly" placeholder="e.g. 1500" oninput="toggleOwnerRateFrom()"></div>
+      <div class="field hide" id="ownerRateFromBox"><label>புதிய வாடகை எந்த தேதியிலிருந்து? (அதற்கு முந்தைய கணக்கு மாறாது)</label><input type="date" id="fOwnerRateFrom"></div>
       <div class="field"><label>Owner-இடம் எடுத்த தேதி</label><input type="date" id="fOwnerFrom"></div>
       <div class="field"><label>Owner-இடம் திருப்பிக் கொடுத்த தேதி (கொடுத்தால் மட்டும்)</label><input type="date" id="fOwnerTo"></div>
     </div>
@@ -1048,7 +1050,7 @@
   </div>
 </div>
 
-<!-- OWNER PAYMENT MODAL (v4.26.0) -->
+<!-- OWNER PAYMENT MODAL (v4.27.0) -->
 <div class="overlay hide" id="ownerPayOverlay">
   <div class="modal">
     <h3>💰 Owner-க்கு பணம் கொடுத்தது</h3>
@@ -1064,7 +1066,29 @@
   </div>
 </div>
 
-<!-- BIKE SWAP MODAL (v4.26.0) -->
+<!-- CUSTOMER TRANSFER MODAL (v4.27.0) -->
+<div class="overlay hide" id="transferModalOverlay">
+  <div class="modal">
+    <h3>👤 ஆள் மாற்று (Transfer)</h3>
+    <input type="hidden" id="trRentalId">
+    <div class="field"><label>இப்போதைய ஆள் / Bike</label><input type="text" id="trInfo" disabled></div>
+    <div class="field"><label>புதிய ஆள் பெயர்</label><input type="text" id="trName"></div>
+    <div class="field"><label>புதிய ஆள் Phone</label><input type="tel" id="trPhone" placeholder="10 digit"></div>
+    <div class="field"><label>மாற்றிய தேதி</label><input type="date" id="trDate" onchange="updateTransferCalc()"></div>
+    <div class="field"><label>புதிய ஆளுக்கு ஒரு நாள் வாடகை (₹)</label><input type="number" id="trRate"></div>
+    <div class="field"><label>இப்போதைய KM (optional)</label><input type="number" id="trKM"></div>
+    <div id="trCalc" style="font-size:13px;line-height:1.6;background:#f3f0e8;border-radius:10px;padding:10px 12px;margin-bottom:10px;"></div>
+    <div class="field" id="trReceivedBox"><label>முதல் ஆளிடம் இப்போது வாங்கிய பணம் (₹, இருந்தால்)</label><input type="number" id="trReceived" placeholder="0"></div>
+    <div class="field hide" id="trExcessBox"><label>முதல் ஆள் அதிகமாகக் கட்டிய பணம்</label>
+      <select id="trExcess"><option value="">தேர்ந்தெடுக்கவும்</option><option value="refund">முதல் ஆளுக்குத் திருப்பிக் கொடுத்தேன்</option><option value="move">புதிய ஆள் கணக்கில் சேர்</option></select></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeTransferModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveTransfer()">👤 மாற்று</button>
+    </div>
+  </div>
+</div>
+
+<!-- BIKE SWAP MODAL (v4.27.0) -->
 <div class="overlay hide" id="swapModalOverlay">
   <div class="modal">
     <h3>🔄 Bike மாற்று (Swap)</h3>
@@ -1284,8 +1308,8 @@
 </div>
 
 <script>
-let __repSink; // report cards removed in V4.26.0; old calculations write here and are discarded
-const APP_VERSION = '4.26.0';
+let __repSink; // report cards removed in V4.27.0; old calculations write here and are discarded
+const APP_VERSION = '4.27.0';
 const STORAGE_KEY = 'massBikeV4_bikes';
 const INVOICE_COUNTER_KEY = 'massBikeV4_invoiceCounter';
 const RENTAL_KEY = 'massBikeV4_rentals';
@@ -1993,6 +2017,8 @@ function render(){
 
   document.getElementById('repIncome').textContent = '₹'+totalIncome;
   document.getElementById('repExpenses').textContent = '₹'+totalExpAll;
+  document.getElementById('repOwner').textContent = '₹'+ownerCostRep;
+  document.getElementById('repOwnerRow').style.display = ownerCostRep ? '' : 'none';
   const netEl = document.getElementById('repNet');
   netEl.textContent = (net<0?'-₹':'₹')+Math.abs(net);
   netEl.className = 'amt ' + (net>=0 ? 'amt-pos' : 'amt-neg');
@@ -2075,15 +2101,17 @@ function render(){
     if(!mo) return;
     expenseByMonth[mo] = (expenseByMonth[mo]||0) + (m.cost||0);
   });
-  const allMonths = Array.from(new Set([...Object.keys(incomeByMonth), ...Object.keys(expenseByMonth)])).sort((a,b)=>b.localeCompare(a));
+  const ownerByMonth = reportFilter.type==='all' ? ownerCostByMonth('','') : ownerCostByMonth(reportFilter.from, reportFilter.to);
+  const allMonths = Array.from(new Set([...Object.keys(incomeByMonth), ...Object.keys(expenseByMonth), ...Object.keys(ownerByMonth)])).sort((a,b)=>b.localeCompare(a));
   document.getElementById('repMonthList').innerHTML = allMonths.length
     ? `<div class="summary-card">` + allMonths.map(month=>{
         const inc = incomeByMonth[month] || 0;
         const exp = expenseByMonth[month] || 0;
-        const mNet = inc - exp;
+        const own = ownerByMonth[month] || 0;
+        const mNet = inc - exp - own;
         return `<div class="summary-row" style="border-bottom:1px solid rgba(250,246,234,0.15);flex-direction:column;align-items:flex-start;gap:4px;padding:10px 0;">
           <span style="font-weight:700;">${monthLabel(month)}</span>
-          <span style="font-size:12.5px;opacity:0.85;">Income ₹${roundMoney(inc)} · Expense ₹${roundMoney(exp)} · Net <span style="color:${mNet>=0?'#8FE0A8':'#F3A99A'};font-weight:700;">₹${roundMoney(mNet)}</span></span>
+          <span style="font-size:12.5px;opacity:0.85;">Income ₹${roundMoney(inc)} · Expense ₹${roundMoney(exp)}${own ? ` · Owner ₹${roundMoney(own)}` : ''} · Net <span style="color:${mNet>=0?'#8FE0A8':'#F3A99A'};font-weight:700;">${mNet<0?'-₹':'₹'}${roundMoney(Math.abs(mNet))}</span></span>
         </div>`;
       }).join('') + `</div>`
     : `<div class="empty"><span class="big">📅</span>No monthly data yet</div>`;
@@ -2363,6 +2391,7 @@ function rentalCardHTML(r){
       ${isActive
         ? `<button class="btn btn-primary btn-sm" onclick="openReturnModal(${r.id})">Return</button>
            <button class="btn btn-outline btn-sm" onclick="openSwapModal(${r.id})">🔄 Bike மாற்று</button>
+           <button class="btn btn-outline btn-sm" onclick="openTransferModal(${r.id})">👤 ஆள் மாற்று</button>
            <button class="btn btn-outline btn-sm" onclick="editActiveRental(${r.id})">✏️ Edit</button>
            <button class="btn btn-outline btn-sm" onclick="openAddPaymentModal(${r.id})">💰 Payment</button>
            <button class="btn btn-outline btn-sm" onclick="sendWhatsAppReminder(${r.id})">📲 Remind</button>
@@ -2432,7 +2461,7 @@ function clearExpensesAndMaint(){
   alert('✅ Expenses & Maintenance நீக்கப்பட்டது.');
 }
 
-// ===== OUTSIDE BIKES / OWNERS (v4.26.0) =====
+// ===== OUTSIDE BIKES / OWNERS (v4.27.0) =====
 // வெளி bike: bike.ownership='outside', ownerName, ownerPhone, ownerMonthly (₹/மாதம்), ownerFrom, ownerTo.
 // Owner-க்கு கட்டணம் = ஒவ்வொரு மாதமும் (அந்த மாதத்தில் வைத்திருந்த நாட்கள் / அந்த மாத நாட்கள்) × மாத வாடகை.
 // முழு மாதம் வைத்திருந்தால் சரியாக மாத வாடகை. Owner-க்கு கொடுத்த பணம்: massBikeV4_ownerPays.
@@ -2440,8 +2469,77 @@ const OWNER_PAY_KEY = 'massBikeV4_ownerPays';
 function loadOwnerPays(){ try{ const v = JSON.parse(localStorage.getItem(OWNER_PAY_KEY)||'[]'); return Array.isArray(v)?v:[]; }catch(e){ return []; } }
 function saveOwnerPays(list){ return safeSet(OWNER_PAY_KEY, list, true); }
 function ownerKeyOf(b){ const ph = (b.ownerPhone||'').replace(/\D/g,''); return ph ? 'p'+ph : 'n'+(b.ownerName||'owner').trim().toLowerCase(); }
+// Owner அடையாளம்: ownerId ஒருமுறை அமைந்தால் பெயர் / phone மாறினாலும் மாறாது (v4.27.0)
+function ownerIdOf(b){ return b.ownerId || ownerKeyOf(b); }
+const ownerNorm = n => String(n||'').trim().toLowerCase().replace(/\s+/g,' ');
+const ownerDigits = x => String(x||'').replace(/\D/g,'');
+// பழைய version-இல் phone மாற்றியதால் பிரிந்த payments-ஐ, அதே பெயருள்ள ஒரே owner-உடன் சேர்க்கும்
+function resolvedOwnerPays(){
+  const out = loadBikes().filter(b=>b.ownership==='outside');
+  const ids = new Set(out.map(ownerIdOf));
+  return loadOwnerPays().map(p=>{
+    if(ids.has(p.ownerKey)) return p;
+    const m = new Set(out.filter(b=>ownerNorm(b.ownerName)===ownerNorm(p.ownerName)).map(ownerIdOf));
+    return m.size===1 ? {...p, ownerKey:[...m][0]} : p;
+  });
+}
+// Bike save செய்யும்போது எந்த owner என்று முடிவு செய்யும். null = ரத்து
+function resolveOwner(existing, own, list){
+  const cur = existing && existing.ownership==='outside' ? ownerIdOf(existing) : '';
+  const nm = ownerNorm(own.ownerName), ph = ownerDigits(own.ownerPhone);
+  const nameChanged = cur && ownerNorm(existing.ownerName)!==nm, phoneChanged = cur && ownerDigits(existing.ownerPhone)!==ph;
+  if(cur && !nameChanged && !phoneChanged) return {id:cur};
+  const match = list.find(b=>{
+    if(b.ownership!=='outside' || (cur && ownerIdOf(b)===cur)) return false;
+    const bp = ownerDigits(b.ownerPhone);
+    return (ph && bp===ph) || (ownerNorm(b.ownerName)===nm && (!ph || !bp));
+  });
+  if(!cur) return match ? (own.ownerName = match.ownerName, {id:ownerIdOf(match), sync:true}) : {id:'o'+Date.now()};
+  if(match){
+    if(!confirm(`இந்த bike "${match.ownerName}" என்ற owner கணக்கில் சேரும். தொடரவா?`)) return null;
+    const last = !list.some(b=>b.id!==existing.id && b.ownership==='outside' && ownerIdOf(b)===cur);
+    return {id:ownerIdOf(match), sync:true, movePaysFrom: last ? cur : ''};
+  }
+  if(nameChanged && !confirm(`Owner பெயர்: "${existing.ownerName}" → "${own.ownerName}"\n\nஅதே owner-இன் பெயரைத் திருத்துகிறீர்களா? (அவர் கணக்கும் கொடுத்த பணமும் அப்படியே தொடரும்)`)) return null;
+  return {id:cur, sync:true};
+}
+// ---- மாத வாடகை மாற்றம்: ownerRates = [{from, amt}] ----
+function ownerRatesOf(b){
+  const r = Array.isArray(b.ownerRates) ? b.ownerRates.filter(x=>x && x.from && x.amt>0) : [];
+  return r.length ? r.slice().sort((x,y)=>x.from.localeCompare(y.from)) : [{from:b.ownerFrom, amt:b.ownerMonthly}];
+}
+function nextOwnerRates(existing, own, rateFrom){
+  if(!existing || existing.ownership!=='outside' || !(existing.ownerMonthly>0)) return [{from:own.ownerFrom, amt:own.ownerMonthly}];
+  const old = ownerRatesOf(existing);
+  if(own.ownerMonthly === existing.ownerMonthly) return old;
+  if(!rateFrom || rateFrom <= own.ownerFrom) return [{from:own.ownerFrom, amt:own.ownerMonthly}];
+  return old.filter(x=>x.from < rateFrom).concat([{from:rateFrom, amt:own.ownerMonthly}]);
+}
+function toggleOwnerRateFrom(){
+  const b = loadBikes().find(x=>String(x.id)===document.getElementById('editId').value);
+  const v = parseFloat(document.getElementById('fOwnerMonthly').value)||0;
+  const show = !!(b && b.ownership==='outside' && b.ownerMonthly>0 && v>0 && v!==b.ownerMonthly);
+  document.getElementById('ownerRateFromBox').classList.toggle('hide', !show);
+  const el = document.getElementById('fOwnerRateFrom');
+  if(show && !el.value) el.value = todayStr().slice(0,8)+'01';
+}
+function ownerCostByMonth(from, to){
+  const out = {};
+  loadBikes().filter(b=>b.ownership==='outside' && b.ownerFrom).forEach(b=>{
+    let ym = (from && from > b.ownerFrom ? from : b.ownerFrom).slice(0,7);
+    let end = b.ownerTo || todayStr(); if(to && to < end) end = to;
+    while(ym <= end.slice(0,7)){
+      const y=+ym.slice(0,4), m=+ym.slice(5,7), last=ym+'-'+String(new Date(Date.UTC(y,m,0)).getUTCDate()).padStart(2,'0'), first=ym+'-01';
+      const c = ownerCost(b, from && from>first ? from : first, end<last ? end : last);
+      if(c) out[ym] = (out[ym]||0) + c;
+      ym = m===12 ? (y+1)+'-01' : y+'-'+String(m+1).padStart(2,'0');
+    }
+  });
+  return out;
+}
 function ownerCost(b, from, to){
   if(!b || b.ownership!=='outside' || !b.ownerFrom || !(b.ownerMonthly>0)) return 0;
+  const rates = ownerRatesOf(b);
   let start = b.ownerFrom, end = b.ownerTo || todayStr();
   if(from && from > start) start = from;
   if(to && to < end) end = to;
@@ -2455,8 +2553,12 @@ function ownerCost(b, from, to){
     if(mStart > end) break;
     const s1 = start > mStart ? start : mStart, e1 = end < mEnd ? end : mEnd;
     if(e1 >= s1){
-      const days = Math.round((Date.parse(e1) - Date.parse(s1))/86400000) + 1;
-      total += b.ownerMonthly * days / dim;
+      const d0 = Date.parse(s1)/86400000, d1 = Date.parse(e1)/86400000 + 1;
+      rates.forEach((rt,i)=>{
+        const a = i===0 ? d0 : Math.max(d0, Date.parse(rt.from)/86400000);
+        const z = i===rates.length-1 ? d1 : Math.min(d1, Date.parse(rates[i+1].from)/86400000);
+        if(z > a) total += rt.amt * Math.round(z - a) / dim;
+      });
     }
     m++; if(m>12){ m=1; y++; }
   }
@@ -2465,13 +2567,14 @@ function ownerCost(b, from, to){
 function ownerRows(){
   const map = {};
   loadBikes().filter(b=>b.ownership==='outside').forEach(b=>{
-    const k = ownerKeyOf(b);
-    if(!map[k]) map[k] = {key:k, name:b.ownerName||'Owner', phone:(b.ownerPhone||'').replace(/\D/g,''), bikes:[], payable:0, paid:0, pays:[]};
+    const k = ownerIdOf(b);
+    if(!map[k]) map[k] = {key:k, name:b.ownerName||'Owner', phone:'', bikes:[], payable:0, paid:0, pays:[]};
+    if(!map[k].phone) map[k].phone = ownerDigits(b.ownerPhone);
     const cost = ownerCost(b,'','');
     map[k].bikes.push({b, cost});
     map[k].payable += cost;
   });
-  loadOwnerPays().forEach(p=>{
+  resolvedOwnerPays().forEach(p=>{
     if(!map[p.ownerKey]) map[p.ownerKey] = {key:p.ownerKey, name:p.ownerName||'Owner', phone:'', bikes:[], payable:0, paid:0, pays:[]};
     map[p.ownerKey].paid += Number(p.amount)||0;
     map[p.ownerKey].pays.push(p);
@@ -2489,10 +2592,12 @@ function fillOwnerFields(b){
   document.getElementById('fOwnerMonthly').value = (b && b.ownerMonthly) || '';
   document.getElementById('fOwnerFrom').value = (b && b.ownerFrom) || '';
   document.getElementById('fOwnerTo').value = (b && b.ownerTo) || '';
+  document.getElementById('fOwnerRateFrom').value = '';
+  document.getElementById('ownerRateFromBox').classList.add('hide');
   toggleOwnerFields();
 }
 function readOwnerFields(){
-  if(document.getElementById('fOwnership').value !== 'outside') return {ownership:'own', ownerName:'', ownerPhone:'', ownerMonthly:0, ownerFrom:'', ownerTo:''};
+  if(document.getElementById('fOwnership').value !== 'outside') return {ownership:'own', ownerName:'', ownerPhone:'', ownerMonthly:0, ownerFrom:'', ownerTo:'', ownerId:'', ownerRates:[]};
   const ownerName = document.getElementById('fOwnerName').value.trim();
   const ownerPhone = normalizePhone(document.getElementById('fOwnerPhone').value.trim()) || '';
   const ownerMonthly = parseFloat(document.getElementById('fOwnerMonthly').value) || 0;
@@ -2514,7 +2619,7 @@ function applyOwnerStatus(b){
   return b;
 }
 const ownerOpen = {};
-function toggleOwnerCard(k){ ownerOpen[k] = !ownerOpen[k]; renderOwners(); }
+function toggleOwnerCard(i){ const o=(window.__ownerRows||[])[i]; if(!o) return; const k=o.key; ownerOpen[k] = !ownerOpen[k]; renderOwners(); }
 function renderOwners(){
   const box = document.getElementById('ownersList');
   if(!box) return;
@@ -2539,7 +2644,7 @@ function renderOwners(){
         <button class="btn btn-outline btn-sm" style="flex:1;" onclick="ownerWhatsApp(${i})">📲 WhatsApp</button>
         ${o.phone ? `<button class="btn btn-outline btn-sm" style="flex:1;" onclick="location.href='tel:${o.phone}'">📞 Call</button>` : ''}
       </div>
-      <button class="btn btn-outline btn-sm btn-block" style="margin-top:8px;position:relative;z-index:1;" onclick="toggleOwnerCard('${o.key}')">${ownerOpen[o.key]?'📁 Close':'📂 Open'} கொடுத்த பணம் (${o.pays.length})</button>
+      <button class="btn btn-outline btn-sm btn-block" style="margin-top:8px;position:relative;z-index:1;" onclick="toggleOwnerCard(${i})">${ownerOpen[o.key]?'📁 Close':'📂 Open'} கொடுத்த பணம் (${o.pays.length})</button>
       ${ownerOpen[o.key] ? (o.pays.length ? o.pays.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(p=>`<div class="summary-row" style="font-size:12.5px;"><span>${formatDMY(p.date)}${p.note?' · '+escapeHTML(p.note):''}</span><span class="amt">₹${p.amount} <button class="btn btn-danger btn-sm" style="padding:2px 8px;margin-left:6px;position:relative;z-index:1;" onclick="deleteOwnerPay(${p.id})">🗑️</button></span></div>`).join('') : '<div style="font-size:12px;padding:8px 0;opacity:.8;">இன்னும் பணம் கொடுக்கவில்லை</div>') : ''}
     </div>`).join('')
     : `<div class="empty"><span class="big">🤝</span>வெளி bike இல்லை.<br><span style="font-size:12px;">Bikes page-இல் bike-ஐ Edit செய்து "🤝 வெளி Bike" தேர்ந்தெடுக்கவும்.</span></div>`;
@@ -2582,7 +2687,7 @@ function ownerWhatsApp(i){
   window.open('https://wa.me/' + (o.phone ? waPhone(o.phone) : '') + '?text=' + encodeURIComponent(L.join('\n')), '_blank');
 }
 
-// ===== BIKE SWAP (v4.26.0) =====
+// ===== BIKE SWAP (v4.27.0) =====
 // பழைய rental: Swap தேதியில் "Returned" ஆக முடியும் (அந்த நாட்கள் × rate). அதே customer-க்கு
 // புதிய bike-இல் Swap தேதியிலிருந்து புதிய rental தொடங்கும். கட்டிய பணம் பழைய bike தொகையை விட
 // அதிகமாக இருந்தால், மீதி பணம் புதிய rental-க்கு (advance / payment) மாற்றப்படும்.
@@ -2617,6 +2722,82 @@ function updateSwapCalc(){
     கட்டியது: ₹${roundMoney(paid)} · ${paid>amt ? 'மீதி ₹'+roundMoney(paid-amt)+' புதிய bike-க்கு மாற்றப்படும்' : 'பாக்கி: <b>₹'+roundMoney(amt-paid)+'</b>'}<br>
     <b>புதிய bike:</b> ${formatDMY(d)} முதல் ஓடும் (Return ஆகும்போது கணக்கு)`;
 }
+// கட்டிய பணத்தில் அதிகமான தொகையை (excess) பழைய rental-இலிருந்து பிரிக்கும்
+function splitExcess(r, excess, note){
+  let oldPayments = (r.payments||[]).map(p=>({...p})), oldAdvance = r.advance||0, newAdvance = 0;
+  const movedPayments = [];
+  for(let i=oldPayments.length-1; i>=0 && excess>0.004; i--){
+    const take = Math.min(excess, oldPayments[i].amount||0);
+    if(take<=0) continue;
+    movedPayments.unshift({id: Date.now()+i+1, amount: roundMoney(take), date: oldPayments[i].date, note});
+    oldPayments[i].amount = roundMoney((oldPayments[i].amount||0) - take);
+    excess = roundMoney(excess - take);
+  }
+  oldPayments = oldPayments.filter(p=>(p.amount||0) > 0);
+  if(excess > 0.004){ const take = Math.min(excess, oldAdvance); oldAdvance = roundMoney(oldAdvance - take); newAdvance = roundMoney(take); }
+  return {oldPayments, oldAdvance, movedPayments, newAdvance};
+}
+
+// ===== CUSTOMER TRANSFER (v4.27.0) =====
+// அதே bike: முதல் ஆளின் கணக்கு மாற்றிய தேதியில் முடியும், புதிய ஆளுக்கு அதே தேதியிலிருந்து புதிய rental.
+function trCalc(){
+  const r = loadRentals().find(x=>x.id===parseInt(document.getElementById('trRentalId').value) && x.status==='active');
+  if(!r) return null;
+  const date = document.getElementById('trDate').value, same = date === r.startDate;
+  const days = same ? 0 : calcDays(r.startDate, date || todayStr()), total = roundMoney(days*(r.rate||0)), paid = roundMoney(totalPaidSoFar(r));
+  return {r, date, same, days, total, paid, due: roundMoney(Math.max(0,total-paid)), excess: same ? 0 : roundMoney(Math.max(0,paid-total))};
+}
+function openTransferModal(id){
+  const r = loadRentals().find(x=>x.id===id && x.status==='active'); if(!r) return;
+  const b = loadBikes().find(x=>x.id===r.bikeId), set = (k,v)=>{ document.getElementById(k).value = v; };
+  set('trRentalId', id); set('trInfo', `${r.customerName} · ${r.bikeName}${b&&b.plate?' ('+b.plate+')':''}`);
+  set('trName',''); set('trPhone',''); set('trDate', todayStr()); set('trRate', r.rate||''); set('trReceived',''); set('trKM',''); set('trExcess','');
+  updateTransferCalc();
+  document.getElementById('transferModalOverlay').classList.remove('hide');
+}
+function closeTransferModal(){ document.getElementById('transferModalOverlay').classList.add('hide'); }
+function updateTransferCalc(){
+  const c = trCalc(); if(!c) return;
+  document.getElementById('trExcessBox').classList.toggle('hide', !(c.excess>0));
+  document.getElementById('trReceivedBox').classList.toggle('hide', c.same || !(c.due>0));
+  document.getElementById('trCalc').innerHTML = c.same
+    ? 'ℹ️ Rent எடுத்த அதே நாள்: இந்த rental-இல் ஆள் பெயர் மட்டும் மாறும் (முதல் ஆளுக்கு கட்டணம் இல்லை; கட்டிய பணம் இருந்தால் இந்த rental-லேயே இருக்கும்).'
+    : `<b>${escapeHTML(c.r.customerName)} கணக்கு:</b> ${formatDMY(c.r.startDate)} → ${formatDMY(c.date||todayStr())} · ${c.days} நாள் × ₹${c.r.rate||0} = <b>₹${c.total}</b><br>கட்டியது: ₹${c.paid} · ${c.excess>0 ? 'அதிகம்: <b>₹'+c.excess+'</b>' : 'பாக்கி: <b>₹'+c.due+'</b> (அவர் பெயரிலேயே இருக்கும்)'}<br><b>புதிய ஆள்:</b> ${formatDMY(c.date||todayStr())} முதல் கணக்கு தொடங்கும்`;
+}
+function saveTransfer(){
+  const v = k => document.getElementById(k).value.trim();
+  const c = trCalc(); if(!c){ alert('Rental கிடைக்கவில்லை'); return; }
+  const {r, date} = c, name = v('trName'), phone = normalizePhone(v('trPhone')), rate = parseFloat(v('trRate'))||0, km = v('trKM');
+  if(!name){ alert('புதிய ஆள் பெயர் கொடுக்கவும்'); return; }
+  if(!phone || phone.length!==10){ alert('சரியான 10 digit Phone Number கொடுக்கவும்'); return; }
+  if(!date){ alert('மாற்றிய தேதி கொடுக்கவும்'); return; }
+  if(date < r.startDate){ alert(`மாற்றிய தேதி Rent Date (${formatDMY(r.startDate)})-க்கு முன்னால் இருக்கக்கூடாது!`); return; }
+  if(date > todayStr()){ alert('மாற்றிய தேதி நாளைய தேதியாக இருக்கக்கூடாது!'); return; }
+  if(rate <= 0){ alert('ஒரு நாள் வாடகை கொடுக்கவும்'); return; }
+  if(km && r.startKM && parseFloat(km) < parseFloat(r.startKM)){ alert(`KM, Start KM (${r.startKM})-ஐ விடக் குறைவாக இருக்கக்கூடாது`); return; }
+  const received = !c.same && c.due>0 ? (parseFloat(v('trReceived'))||0) : 0;
+  if(received < 0 || received > c.due + 0.004){ alert(`இப்போது வாங்கிய பணம் பாக்கியை (₹${c.due}) விட அதிகமாக இருக்கக்கூடாது`); return; }
+  const excessTo = v('trExcess');
+  if(c.excess>0 && !excessTo){ alert(`அதிகமாகக் கட்டிய ₹${c.excess}-ஐ என்ன செய்தீர்கள் என்று தேர்ந்தெடுக்கவும்`); return; }
+  if(!confirm(`${r.bikeName}: ${r.customerName} → ${name}\nதேதி: ${formatDMY(date)}\n\nதொடரவா?`)) return;
+  const stamp = formatDMY(date), rentals = loadRentals(), oldName = r.customerName;
+  let updated;
+  if(c.same){
+    updated = rentals.map(x=>x.id===r.id ? {...x, customerName:name, customerPhone:phone, rate, note:[x.note, `👤 ${stamp}: ${oldName} → ${name}`].filter(Boolean).join(' · ')} : x);
+  } else {
+    const sp = splitExcess(r, c.excess, `${oldName}-இடமிருந்து மாற்றம்`), oldR = {...r, payments:sp.oldPayments, advance:sp.oldAdvance};
+    const refund = c.excess>0 && excessTo==='refund';
+    const closed = {...oldR, status:'returned', returnDate:date, endKM:km, totalAmount:c.total, fine:0, discount:0, received, balance:roundMoney(c.total-totalPaidSoFar(oldR)-received),
+      note:[r.note, `👤 ${stamp}: ${name}-க்கு மாற்றப்பட்டது${refund ? ` (₹${c.excess} திருப்பிக் கொடுத்தது)` : ''}`].filter(Boolean).join(' · ')};
+    const fresh = {id:Date.now(), invoiceNo:getNextInvoiceNo(), bikeId:r.bikeId, bikeName:r.bikeName, customerName:name, customerPhone:phone,
+      startDate:date, startKM:km, rate, advance: excessTo==='move' ? sp.newAdvance : 0, payments: excessTo==='move' ? sp.movedPayments : [],
+      status:'active', transferredFrom:r.id, note:`👤 ${stamp}: ${oldName}-இடமிருந்து மாற்றம்`};
+    updated = rentals.map(x=>x.id===r.id ? closed : x).concat([fresh]);
+  }
+  if(!transactionalSet([{key:RENTAL_KEY, value:updated}])) return;
+  closeTransferModal(); render();
+  alert(`✅ ${r.bikeName}: இப்போது ${name} பெயரில்.`);
+}
 function saveSwap(){
   const id = parseInt(document.getElementById('swapRentalId').value);
   const newBikeId = parseInt(document.getElementById('swapNewBike').value);
@@ -2647,18 +2828,7 @@ function saveSwap(){
     const paid = roundMoney(totalPaidSoFar(r));
     if(!confirm(`${r.customerName}: ${oldLabel} → ${newLabel}\n\nபழைய bike: ${days} நாள் = ₹${total} (கட்டியது ₹${paid})\nபுதிய bike: ${stamp} முதல் ₹${rate}/நாள்\n\nதொடரவா?`)) return;
     // கட்டிய பணம் அதிகமானால், மீதியை புதிய rental-க்கு மாற்று (cash மொத்தம் மாறாது)
-    let excess = roundMoney(paid - total);
-    let oldPayments = (r.payments||[]).map(p=>({...p})), oldAdvance = r.advance||0, newAdvance = 0;
-    const movedPayments = [];
-    for(let i=oldPayments.length-1; i>=0 && excess>0.004; i--){
-      const take = Math.min(excess, oldPayments[i].amount||0);
-      if(take<=0) continue;
-      movedPayments.unshift({id: Date.now()+i+1, amount: roundMoney(take), date: oldPayments[i].date, note: `Swap: ${oldLabel}-இலிருந்து மாற்றம்`});
-      oldPayments[i].amount = roundMoney((oldPayments[i].amount||0) - take);
-      excess = roundMoney(excess - take);
-    }
-    oldPayments = oldPayments.filter(p=>(p.amount||0) > 0);
-    if(excess > 0.004){ const take = Math.min(excess, oldAdvance); oldAdvance = roundMoney(oldAdvance - take); newAdvance = roundMoney(take); excess = roundMoney(excess - take); }
+    const {oldPayments, oldAdvance, movedPayments, newAdvance} = splitExcess(r, roundMoney(paid - total), `Swap: ${oldLabel}-இலிருந்து மாற்றம்`);
     const oldR = {...r, payments: oldPayments, advance: oldAdvance};
     const balance = roundMoney(total - totalPaidSoFar(oldR));
     const closed = {...oldR, status:'returned', returnDate: swapDate, endKM, totalAmount: total, fine:0, discount:0, received:0, balance,
@@ -2682,7 +2852,7 @@ function saveSwap(){
   alert(`✅ ${r.customerName}: ${newLabel} கொடுக்கப்பட்டது.`);
 }
 
-// ===== BIKE HISTORY (v4.26.0) =====
+// ===== BIKE HISTORY (v4.27.0) =====
 const bhOpen = {rent:true, maint:false};
 function openBikeHistory(id){
   selectMenuTab('bikehistory');
@@ -2747,7 +2917,7 @@ function renderBikeHistory(){
   body.innerHTML = h;
 }
 
-// ===== CUSTOMER REPORT (v4.26.0) =====
+// ===== CUSTOMER REPORT (v4.27.0) =====
 let custReportFilter = 'all';
 let custReportOpen = false;   // default: Close
 function applyCustReportOpen(){
@@ -3055,15 +3225,37 @@ function saveBike(){
   // store plate in a consistent normalized display format (uppercase, single spaces)
   const displayPlate = plate.toUpperCase().replace(/\s+/g,' ').trim();
 
+  // Owner அடையாளம் + வாடகை வரலாறு
+  const prevBike = editId ? list.find(b => b.id == editId) : null;
+  let ownerRes = null;
+  if(own.ownership==='outside'){
+    const rateFrom = document.getElementById('fOwnerRateFrom').value;
+    if(prevBike && prevBike.ownership==='outside' && own.ownerMonthly!==prevBike.ownerMonthly){
+      if(!rateFrom){ alert('புதிய மாத வாடகை எந்த தேதியிலிருந்து என்று கொடுக்கவும்'); return; }
+      if(rateFrom > todayStr()){ alert('புதிய வாடகை தொடங்கும் தேதி இன்றைக்குப் பிந்தையதாக இருக்கக்கூடாது'); return; }
+    }
+    own.ownerRates = nextOwnerRates(prevBike, own, rateFrom);
+  } else if(prevBike && prevBike.ownership==='outside' && ownerCost(prevBike,'','')>0){
+    if(!confirm(`🤝 இது இப்போது வெளி bike. சொந்த bike ஆக மாற்றினால் ${prevBike.ownerName||'Owner'} கணக்கில் இந்த bike-இன் வாடகை ₹${ownerCost(prevBike,'','')} நீங்கிவிடும்.\n\nதொடரவா?`)) return;
+  }
   if(editId){
     const existingBike = list.find(b => b.id == editId);
     const hasActiveRental = loadRentals().some(r => r.bikeId == editId && r.status === 'active');
     const finalPlate = hasActiveRental && existingBike ? existingBike.plate : displayPlate;
     const finalStatus = hasActiveRental && existingBike ? existingBike.status : status;
     if(hasActiveRental && own.ownerTo){ alert('இந்த bike இப்போ வாடகைக்கு போய் இருக்கு — Return செய்த பிறகுதான் Owner-இடம் திருப்பிக் கொடுத்த தேதி போட முடியும்.'); return; }
+    if(own.ownership==='outside'){ ownerRes = resolveOwner(prevBike, own, list); if(!ownerRes) return; own.ownerId = ownerRes.id; }
     list = list.map(b => b.id == editId ? applyOwnerStatus({...b, name, plate: finalPlate, year, currentKM, status: finalStatus, rate, ...own}) : b);
   } else {
+    if(own.ownership==='outside'){ ownerRes = resolveOwner(null, own, list); own.ownerId = ownerRes.id; }
     list.push(applyOwnerStatus({id: Date.now(), name, plate: displayPlate, year, currentKM, status, rate, ...own}));
+  }
+  if(ownerRes){
+    // முதலில் payments-ஐ சரியான owner-உடன் இணை, பிறகு அதே owner-இன் மற்ற bikes-இலும் பெயர் / phone மாற்று
+    const pays = resolvedOwnerPays().map(p=>ownerRes.movePaysFrom && p.ownerKey===ownerRes.movePaysFrom ? {...p, ownerKey:ownerRes.id} : p);
+    if(pays.length) saveOwnerPays(pays);
+    if(ownerRes.sync) list = list.map(b=>b.ownership==='outside' && ownerIdOf(b)===ownerRes.id
+      ? {...b, ownerId:ownerRes.id, ownerName:own.ownerName, ownerPhone: own.ownerPhone || b.ownerPhone || ''} : b);
   }
   saveBikes(list);
   closeModal();
@@ -3211,6 +3403,8 @@ function openRentModal(){
   sel.onchange();
   document.getElementById('rCustomer').value = '';
   document.getElementById('rPhone').value = '';
+  document.getElementById('rAdvance').value = '';
+  document.getElementById('rStartKM').value = '';
   document.getElementById('rStartDate').value = todayStr();
   document.getElementById('rentModalOverlay').classList.remove('hide');
 }
@@ -3629,6 +3823,10 @@ function saveEditActiveRental(){
   if(!newBike){ alert('Please select a bike'); return; }
 
   const bikeChanged = newBikeId !== rental.bikeId;
+  if((bikeChanged || startDate !== rental.startDate) && newBike.ownership==='outside' && newBike.ownerFrom && startDate < newBike.ownerFrom){
+    alert(`🤝 இந்த வெளி bike-ஐ Owner-இடம் ${formatDMY(newBike.ownerFrom)} அன்றுதான் எடுத்தீர்கள். அதற்கு முந்தைய Rent Date போட முடியாது.`);
+    return;
+  }
 
   // if the bike was changed: free up the old bike, mark the new one as rented
   let updatedBikes = bikes;
@@ -3839,6 +4037,7 @@ function getFilteredReturnedRentals(){
 }
 
 function downloadReportPDF(){
+  const ownerRent = document.getElementById('repOwner').textContent;
   const income = document.getElementById('repIncome').textContent.replace('₹','Rs.');
   const expenses = document.getElementById('repExpenses').textContent.replace('₹','Rs.');
   const net = document.getElementById('repNet').textContent.replace('₹','Rs.');
@@ -3850,6 +4049,7 @@ function downloadReportPDF(){
     {text:`Period: ${filterLabels[reportFilter.type] || 'All Time'}`, size:10, gap:22},
     {text:`Total Income: ${income}`, size:12},
     {text:`Total Expenses: ${expenses}`, size:12},
+    ...(ownerRent!=='₹0' ? [{text:`Owner Rent (வெளி Bike): ${ownerRent.replace('₹','Rs.')}`, size:12}] : []),
     {text:`Net Profit / Loss: ${net}`, size:12, gap:26},
   ];
 
@@ -3873,6 +4073,7 @@ function downloadReportPDF(){
 }
 
 function shareReportWhatsApp(){
+  const ownerRent = document.getElementById('repOwner').textContent;
   const income = document.getElementById('repIncome').textContent;
   const expenses = document.getElementById('repExpenses').textContent;
   const net = document.getElementById('repNet').textContent;
@@ -3882,6 +4083,7 @@ function shareReportWhatsApp(){
   text += `Period: ${filterLabels[reportFilter.type] || 'All Time'}\n\n`;
   text += `Total Income: ${income}\n`;
   text += `Total Expenses: ${expenses}\n`;
+  if(ownerRent!=='₹0') text += `Owner Rent (வெளி Bike): ${ownerRent}\n`;
   text += `Net Profit/Loss: ${net}\n`;
 
   const byBike = {};
@@ -3905,11 +4107,13 @@ function shareReportWhatsApp(){
 }
 
 function downloadReportCSV(){
+  const ownerRent = document.getElementById('repOwner').textContent;
   const stamp=todayStr().replace(/-/g,'');
   const rows=[
     ['Period', document.getElementById('repFilterLabel').textContent],
     ['Gross Revenue', totalMoneyText(document.getElementById('repIncome').textContent)],
     ['Expenses', totalMoneyText(document.getElementById('repExpenses').textContent)],
+    ...(ownerRent!=='₹0' ? [['Owner Rent', totalMoneyText(ownerRent)]] : []),
     ['Net Profit/Loss', totalMoneyText(document.getElementById('repNet').textContent)]
   ];
   const headers=['Metric','Amount'];
@@ -4748,7 +4952,7 @@ setInterval(()=>{
 
 // Register the real same-origin service worker (sw.js) for genuine offline-first caching
 if('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')){
-  navigator.serviceWorker.register('./sw.js?v=4.26.0').catch(()=>{});
+  navigator.serviceWorker.register('./sw.js?v=4.27.0').catch(()=>{});
 }
 
 // Keep modal fields visible when the mobile keyboard opens
