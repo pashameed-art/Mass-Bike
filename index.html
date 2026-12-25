@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
-<title>MASS BIKE V4.11.0</title>
+<title>MASS BIKE V4.22.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -506,6 +506,7 @@
       <button class="btn btn-outline btn-block" onclick="selectMenuTab('maintenance')">🛠️ Maintenance</button>
       <button class="btn btn-outline btn-block" onclick="selectMenuTab('challans')">🚨 Challans</button>
       <button class="btn btn-outline btn-block" onclick="selectMenuTab('customers')">👥 Customers</button>
+      <button class="btn btn-outline btn-block" onclick="selectMenuTab('bikehistory')">📜 Bike History</button>
       <button class="btn btn-outline btn-block" onclick="selectMenuTab('backup')">💾 Backup</button>
     </div>
     <div class="modal-actions">
@@ -518,6 +519,49 @@
 
   <!-- DASHBOARD -->
   <section id="tab-dashboard">
+    <div id="longPendingSection"></div>
+    <div id="serviceDueSection"></div>
+    <div id="challanAlertSection"></div>
+    <div class="section-title">📋 Customer Report</div>
+    <div class="searchbar">
+      <input type="text" id="custReportSearch" placeholder="🔍 Customer / Phone / Bike...">
+    </div>
+    <div class="searchbar" style="gap:6px;">
+      <button class="btn btn-outline btn-sm cr-filter" data-cr="all" style="flex:1;" onclick="setCustReportFilter('all')">All</button>
+      <button class="btn btn-outline btn-sm cr-filter" data-cr="active" style="flex:1;" onclick="setCustReportFilter('active')">Ongoing</button>
+      <button class="btn btn-outline btn-sm cr-filter" data-cr="returned" style="flex:1;" onclick="setCustReportFilter('returned')">Returned</button>
+    </div>
+    <div class="searchbar" style="gap:6px;">
+      <select id="custReportPeriod" onchange="onCustReportPeriod()" style="flex:1;padding:10px;border-radius:11px;border:1px solid var(--line);background:#fff;font-weight:600;">
+        <option value="all">📅 எல்லா நாட்களும் (All Time)</option>
+        <option value="month">இந்த மாதம் (This Month)</option>
+        <option value="lastmonth">கடந்த மாதம் (Last Month)</option>
+        <option value="custom">தேதி வரம்பு (Custom)</option>
+      </select>
+    </div>
+    <div id="custReportRange" style="display:none;gap:8px;margin-bottom:14px;">
+      <input type="date" id="custRepFrom" onchange="renderCustomerReport()" style="flex:1;padding:10px;border-radius:11px;border:1px solid var(--line);">
+      <input type="date" id="custRepTo" onchange="renderCustomerReport()" style="flex:1;padding:10px;border-radius:11px;border:1px solid var(--line);">
+    </div>
+    <div id="custReportSummary"></div>
+    <button class="btn btn-outline btn-block" style="margin-bottom:10px;" onclick="downloadCustReportExcel()">📊 Excel Download</button>
+    <button class="btn btn-outline btn-block" id="custReportToggleBtn" style="margin-bottom:12px;" onclick="toggleCustReportList()">📂 Open Customer List</button>
+    <div id="custReportList" style="display:none;"></div>
+
+    <div class="section-title">📊 Data Summary</div>
+    <div class="summary-card" style="margin-bottom:12px;">
+      <div class="summary-row"><span>Bikes</span><span class="amt" id="dashBkBikes">0</span></div>
+      <div class="summary-row"><span>Rentals</span><span class="amt" id="dashBkRentals">0</span></div>
+      <div class="summary-row"><span>Expenses</span><span class="amt" id="dashBkExpenses">0</span></div>
+      <div class="summary-row"><span>Maintenance Records</span><span class="amt" id="dashBkMaint">0</span></div>
+    </div>
+
+    <div class="section-title">👥 Customer-wise Outstanding</div>
+    <div id="dashCustOutstanding"></div>
+    <button class="btn btn-outline btn-block" id="dashOutToggleBtn" style="margin-bottom:12px;display:none;" onclick="toggleDashOut()">📂 Open Outstanding List</button>
+    <div id="dashCustOutList" style="display:none;"></div>
+    <!-- பழைய Dashboard data: மறைக்கப்பட்டது (render code உடையாமல் இருக்க) -->
+    <div id="oldDashboard" style="display:none;">
     <div class="stats" style="grid-template-columns:repeat(4, 1fr);gap:8px;">
       <div class="stat" style="padding:12px 4px 14px;"><div class="stat-icon" style="font-size:15px;">🏍️</div><div class="num" id="statTotal" style="font-size:20px;">0</div><div class="label" style="font-size:9px;">Total Bikes</div></div>
       <div class="stat" style="padding:12px 4px 14px;"><div class="stat-icon" style="font-size:15px;">✅</div><div class="num" id="statAvail" style="font-size:20px;">0</div><div class="label" style="font-size:9px;">Available</div></div>
@@ -537,12 +581,10 @@
     <div style="font-size:10.5px;color:#8a8272;margin:-10px 0 14px;padding:0 4px;">
       Gross Revenue = Returned rentals-ன் billed total · Cash Collected = Advance + recorded payments + Returned-ல் received · Pending Receivable = Active rentals-ல் இன்னும் வராத rent · Net Profit = Gross Rental Revenue − Expenses · Outstanding = Returned rentals-ல் balance
     </div>
-    <div id="longPendingSection"></div>
-    <div id="challanAlertSection"></div>
     <div id="returnedPendingSection"></div>
-    <div id="serviceDueSection"></div>
     <div class="section-title">Recently Added</div>
     <div id="recentList"></div>
+    </div>
   </section>
 
   <!-- BIKES -->
@@ -606,6 +648,13 @@
   </section>
 
   <!-- JAFER (worker) -->
+  <section id="tab-bikehistory" class="hide">
+    <div class="section-title">📜 Bike History</div>
+    <div class="searchbar">
+      <select id="bhBike" onchange="renderBikeHistory()" style="flex:1;padding:12px;border-radius:11px;border:1px solid var(--line);background:#fff;font-weight:600;"></select>
+    </div>
+    <div id="bhBody"></div>
+  </section>
   <section id="tab-jafer" class="hide"><div id="jfBody"></div></section>
 
   <!-- CHALLANS -->
@@ -668,7 +717,7 @@
   <!-- BACKUP -->
   <section id="tab-backup" class="hide">
     <div class="summary-card">
-      <div class="summary-row"><span>App Version</span><span class="amt">v4.11.0</span></div>
+      <div class="summary-row"><span>App Version</span><span class="amt">v4.22.0</span></div>
       <div class="summary-row"><span>Bikes</span><span class="amt" id="bkBikes">0</span></div>
       <div class="summary-row"><span>Rentals</span><span class="amt" id="bkRentals">0</span></div>
       <div class="summary-row"><span>Expenses</span><span class="amt" id="bkExpenses">0</span></div>
@@ -689,6 +738,8 @@
       <div class="empty" style="background:#fff;border:1px solid var(--line,#ddd);border-radius:14px;padding:14px;text-align:left">
         <div style="font-size:13px;margin-bottom:10px">Active (ஓடிக்கொண்டிருக்கும்) Rentals மட்டும் இருக்கும். Returned Rentals, Expenses, Maintenance, Challans எல்லாம் நீக்கப்படும் (Reports தானாகவே காலியாகும்). Bikes, Settings, Invoice எண் அப்படியே இருக்கும். நீக்கும் முன் Backup file தானாக download ஆகும்.</div>
         <button class="btn btn-danger btn-block" onclick="cleanOldData()">🧹 Active தவிர மற்றவற்றை நீக்கு</button>
+        <div style="font-size:13px;margin:14px 0 10px">Expenses, Maintenance மட்டும் நீக்கப்படும் (Jafer சம்பளம்/Petrol பதிவுகளும் நீங்கும் — மீதித் தொகை மட்டும் தொடரும்). Rentals, Bikes, Customers அப்படியே இருக்கும். Backup எடுக்கப்படாது.</div>
+        <button class="btn btn-danger btn-block" onclick="clearExpensesAndMaint()">🗑️ Expenses & Maintenance மட்டும் நீக்கு</button>
       </div>
 
       <div class="section-title">☁️ Google Drive Backup</div>
@@ -749,7 +800,7 @@
 <button class="fab" id="fabBtn" onclick="handleFabClick()">+</button>
 
 <footer>
-  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.11.0</div>
+  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.22.0</div>
   <div style="margin-top:3px;">Data stored locally on this device · No internet needed</div>
 </footer>
 
@@ -1156,8 +1207,8 @@
 </div>
 
 <script>
-let __repSink; // report cards removed in V4.10.2; old calculations write here and are discarded
-const APP_VERSION = '4.11.0';
+let __repSink; // report cards removed in V4.22.0; old calculations write here and are discarded
+const APP_VERSION = '4.22.0';
 const STORAGE_KEY = 'massBikeV4_bikes';
 const INVOICE_COUNTER_KEY = 'massBikeV4_invoiceCounter';
 const RENTAL_KEY = 'massBikeV4_rentals';
@@ -1284,42 +1335,57 @@ function pdfEscape(s){
   return String(s).replace(/₹/g,'Rs.').replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
 }
 function buildAndDownloadPdf(filename, lines){
-  const pageW = 420, pageH = 640;
-  let y = pageH - 55;
-  const parts = [];
+  // v4.17: text is drawn on a canvas (Tamil / ₹ / · all work) and each page is
+  // embedded as a JPEG. Long reports automatically continue on extra pages.
+  const pageW = 420, pageH = 640, scale = 3, top = 55, bottom = 40;
+  const pages = [[]];
+  let y = top;
   lines.forEach(line=>{
-    const font = line.bold ? '/F2' : '/F1';
     const size = line.size || 11;
-    const text = pdfEscape(line.text || '');
-    parts.push(`BT ${font} ${size} Tf 1 0 0 1 40 ${Math.round(y)} Tm (${text}) Tj ET`);
-    y -= (line.gap || (size + 9));
+    const step = line.gap || (size + 9);
+    if(y + size > pageH - bottom){ pages.push([]); y = top; }
+    pages[pages.length-1].push({line, y});
+    y += step;
   });
-  const contentStream = parts.join('\n');
-
-  const objects = [
-    `<< /Type /Catalog /Pages 2 0 R >>`,
-    `<< /Type /Pages /Kids [3 0 R] /Count 1 >>`,
-    `<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /MediaBox [0 0 ${pageW} ${pageH}] /Contents 6 0 R >>`,
-    `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>`,
-    `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>`,
-    `<< /Length ${contentStream.length} >>\nstream\n${contentStream}\nendstream`
-  ];
-
-  let pdf = '%PDF-1.4\n';
-  const offsets = [0];
-  objects.forEach((body,i)=>{
-    offsets.push(pdf.length);
-    pdf += `${i+1} 0 obj\n${body}\nendobj\n`;
+  const jpegs = pages.map(items=>{
+    const c = document.createElement('canvas');
+    c.width = pageW*scale; c.height = pageH*scale;
+    const g = c.getContext('2d');
+    g.fillStyle = '#ffffff'; g.fillRect(0,0,c.width,c.height);
+    g.scale(scale, scale); g.fillStyle = '#111111'; g.textBaseline = 'alphabetic';
+    items.forEach(({line,y})=>{
+      const size = line.size || 11;
+      g.font = (line.bold ? 'bold ' : '') + size + 'px "Noto Sans Tamil", "Latha", sans-serif';
+      g.fillText(String(line.text||''), 40, y, pageW - 80);
+    });
+    const b64 = c.toDataURL('image/jpeg', 0.92).split(',')[1];
+    const bin = atob(b64); const u = new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++) u[i] = bin.charCodeAt(i);
+    return u;
   });
-  const xrefStart = pdf.length;
-  let xref = `xref\n0 ${objects.length+1}\n0000000000 65535 f \n`;
-  for(let i=1;i<=objects.length;i++){
-    xref += String(offsets[i]).padStart(10,'0') + ' 00000 n \n';
-  }
-  pdf += xref;
-  pdf += `trailer\n<< /Size ${objects.length+1} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF`;
-
-  const blob = new Blob([pdf], {type:'application/pdf'});
+  const enc = new TextEncoder();
+  const chunks = []; let len = 0; const offsets = [];
+  const push = x => { const u = typeof x === 'string' ? enc.encode(x) : x; chunks.push(u); len += u.length; };
+  const n = jpegs.length;
+  // objects: 1 catalog, 2 pages, then per page: page, content, image
+  const kids = jpegs.map((_,i)=>`${3+i*3} 0 R`).join(' ');
+  push('%PDF-1.4\n');
+  const obj = (num, body) => { offsets[num] = len; push(`${num} 0 obj\n`); body(); push('\nendobj\n'); };
+  obj(1, ()=>push('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2, ()=>push(`<< /Type /Pages /Kids [${kids}] /Count ${n} >>`));
+  jpegs.forEach((jpg,i)=>{
+    const pn = 3+i*3, cn = pn+1, im = pn+2;
+    const content = `q ${pageW} 0 0 ${pageH} 0 0 cm /Im0 Do Q`;
+    obj(pn, ()=>push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /XObject << /Im0 ${im} 0 R >> >> /Contents ${cn} 0 R >>`));
+    obj(cn, ()=>push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`));
+    obj(im, ()=>{ push(`<< /Type /XObject /Subtype /Image /Width ${pageW*scale} /Height ${pageH*scale} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`); push(jpg); push('\nendstream'); });
+  });
+  const total = 2 + n*3;
+  const xrefStart = len;
+  let xref = `xref\n0 ${total+1}\n0000000000 65535 f \n`;
+  for(let i=1;i<=total;i++) xref += String(offsets[i]).padStart(10,'0') + ' 00000 n \n';
+  push(xref + `trailer\n<< /Size ${total+1} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF`);
+  const blob = new Blob(chunks, {type:'application/pdf'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -1327,7 +1393,7 @@ function buildAndDownloadPdf(filename, lines){
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  setTimeout(()=>URL.revokeObjectURL(url), 4000);
 }
 
 const EXPENSE_KEY = 'massBikeV4_expenses';
@@ -1467,7 +1533,7 @@ function getActiveTabName(){
   const activeBtn = document.querySelector('.tab-btn.active');
   if(activeBtn && activeBtn.dataset.tab) return activeBtn.dataset.tab;
   // check which section is visible (covers Menu-opened tabs)
-  const sections = ['bikes','rentals','expenses','maintenance','customers','backup','reports','dashboard','jafer'];
+  const sections = ['bikes','rentals','expenses','maintenance','customers','backup','reports','dashboard','jafer','bikehistory'];
   for(const s of sections){
     const el = document.getElementById('tab-'+s);
     if(el && !el.classList.contains('hide')) return s;
@@ -1514,6 +1580,10 @@ function setRentalFilter(filter){
 document.getElementById('expenseSearchInput').addEventListener('input', render);
 document.getElementById('maintSearchInput').addEventListener('input', render);
 document.getElementById('customerSearchInput').addEventListener('input', render);
+document.getElementById('custReportSearch').addEventListener('input', ()=>{
+  if((document.getElementById('custReportSearch').value||'').trim()) custReportOpen = true;
+  renderCustomerReport();
+});
 
 function statusLabel(s){
   return {available:'Available', rented:'Rented Out', service:'In Service', sold:'Sold'}[s] || s;
@@ -1553,6 +1623,9 @@ function render(){
   document.getElementById('longPendingSection').innerHTML = longPending.length
     ? `<div class="alert-card">
         <div class="alert-head">⚠️ Long Pending Rentals (29+ Days)</div>
+        <div class="summary-row" style="border:none;"><span>${longPending.length} rental(s) · மொத்தம்</span><span class="amt" style="color:var(--rust);">₹${roundMoney(longPending.reduce((s,r)=>s+Math.max(0,calcDays(r.startDate,todayStr())*(r.rate||0)-totalPaidSoFar(r)),0))}</span></div>
+        <button class="btn btn-outline btn-sm btn-block" style="margin:6px 0;" onclick="toggleLongPending()">${longPendingOpen ? '📁 Close' : '📂 Open'}</button>
+        <div id="longPendingList" style="display:${longPendingOpen ? '' : 'none'};">
         ${longPending.map(r=>{
           const days = calcDays(r.startDate, todayStr());
           const bike = bikesForPlate.find(b=>b.id===r.bikeId);
@@ -1569,6 +1642,7 @@ function render(){
             </div>
           </div>`;
         }).join('')}
+        </div>
       </div>`
     : '';
 
@@ -1643,6 +1717,8 @@ function render(){
     : `<div class="empty"><span class="big">🛠️</span>No maintenance records found</div>`;
 
   renderChallans();
+  renderCustomerReport();
+  renderBikeHistory();
 
   // reports (all-time, for dashboard profit)
   const allTimeIncome = roundMoney(history.reduce((s,r)=>s+netRentalIncome(r),0));
@@ -1999,6 +2075,8 @@ function render(){
   document.getElementById('serviceDueSection').innerHTML = upcomingService.length
     ? `<div class="alert-card">
         <div class="alert-head">🛠️ Service Due</div>
+        ${alertToggleHead('service', `${upcomingService.length} service(s) due`)}
+        <div id="alertBody_service" style="display:${alertOpen.service?'':'none'};">
         ${upcomingService.map(m=>{
           const bike = bikes.find(b=>b.id===m.bikeId);
           let label = '';
@@ -2014,6 +2092,7 @@ function render(){
             <span class="amt" style="color:var(--rust);font-size:12px;">${label}</span>
           </div>`;
         }).join('')}
+        </div>
       </div>`
     : '';
 }
@@ -2091,6 +2170,7 @@ function customerCardHTML(c){
         </div>
         <div style="margin-top:7px;display:flex;gap:6px;flex-wrap:wrap;">
           <button class="btn btn-outline btn-sm" onclick="openCustomerHistory('${key}')">📋 History</button>
+          <button class="btn btn-outline btn-sm" onclick="openCustomerReportFor('${encq(c.phone||c.name||'')}')">🧾 Report</button>
           ${c.phone ? `<button class="btn btn-outline btn-sm" onclick="callCustomerByPhone('${encq(c.phone)}')">📞 Call</button>` : ''}
           ${c.phone ? `<button class="btn btn-primary btn-sm" onclick="whatsAppCustomer('${encq(c.phone)}','${encq(c.name||'')}')">📲 WhatsApp</button>` : ''}
         </div>
@@ -2203,8 +2283,28 @@ function rentalCardHTML(r){
         : `<button class="btn btn-outline btn-sm" onclick="editReturnedRental(${r.id})">✏️ Edit</button>${(r.balance||0) > 0 ? `
            <button class="btn btn-primary btn-sm" onclick="openAddPaymentModal(${r.id})">💰 Payment</button>` : ''}`}
       <button class="btn btn-outline btn-sm" onclick="openReceipt(${r.id})">🧾 Receipt</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteRental(${r.id})">🗑️ Delete</button>
     </div>
   </div>`;
+}
+
+function deleteRental(id){
+  const rentals = loadRentals();
+  const r = rentals.find(x=>x.id===id);
+  if(!r) return;
+  const active = r.status === 'active';
+  const msg = `இந்த rental-ஐ நிரந்தரமாக நீக்கவா?\n\n${r.customerName||'-'} · ${r.bikeName||'-'}\nRent Date: ${formatDMY(r.startDate)}${active ? '\n\n(Active rental — bike மீண்டும் Available ஆகும்)' : ''}\n\nஇதன் payments-உம் நீக்கப்படும். திரும்பக் கொண்டுவர முடியாது.`;
+  if(!confirm(msg)) return;
+  const updatedRentals = rentals.filter(x=>x.id!==id);
+  const entries = [{key: RENTAL_KEY, value: updatedRentals}];
+  if(active){
+    const bikes = loadBikes();
+    const stillRented = updatedRentals.some(x=>x.bikeId===r.bikeId && x.status==='active');
+    if(!stillRented) entries.push({key: STORAGE_KEY, value: bikes.map(b=>b.id===r.bikeId && b.status==='rented' ? {...b, status:'available'} : b)});
+  }
+  if(entries.length === 1 && updatedRentals.length === 0){ saveRentals(updatedRentals, true); }
+  else if(!transactionalSet(entries)) return;
+  render();
 }
 
 function bikeCardHTML(b){
@@ -2223,11 +2323,307 @@ function bikeCardHTML(b){
       </div>
     </div>
     <div class="bike-actions">
+      <button class="btn btn-outline btn-sm" onclick="openBikeHistory(${b.id})">📜 History</button>
       <button class="btn btn-outline btn-sm" onclick="editBike(${b.id})">Edit</button>
       <button class="btn btn-outline btn-sm" onclick="openSoldModal(${b.id})">💸 Sold</button>
       <button class="btn btn-danger btn-sm" onclick="deleteBike(${b.id})">Delete</button>
     </div>
   </div>`;
+}
+
+
+// ===== CLEAR EXPENSES + MAINTENANCE (no backup) =====
+function clearExpensesAndMaint(){
+  const e = loadExpenses().length, m = loadMaintList().length;
+  if(!e && !m){ alert('Expenses, Maintenance ஏற்கனவே காலி.'); return; }
+  if(!confirm(`Expenses (${e}) + Maintenance (${m}) records நிரந்தரமாக நீக்கப்படும். Backup இல்லை, திரும்பக் கொண்டுவர முடியாது.\n\nதொடரவா?`)) return;
+  try{ jfCloseBooks(); }catch(e){}
+  saveExpenses([], true);
+  saveMaintList([], true);
+  render();
+  alert('✅ Expenses & Maintenance நீக்கப்பட்டது.');
+}
+
+// ===== BIKE HISTORY (v4.22.0) =====
+const bhOpen = {rent:true, maint:false};
+function openBikeHistory(id){
+  selectMenuTab('bikehistory');
+  const sel = document.getElementById('bhBike');
+  if(sel){ sel.value = String(id); renderBikeHistory(); }
+}
+function toggleBH(k){ bhOpen[k] = !bhOpen[k]; renderBikeHistory(); }
+function renderBikeHistory(){
+  const sel = document.getElementById('bhBike');
+  if(!sel) return;
+  const bikes = loadBikes();
+  const prev = sel.value;
+  sel.innerHTML = '<option value="">🏍️ Bike தேர்ந்தெடுக்கவும் (Bike · Bike No)</option>' + bikes
+    .slice().sort((a,b)=>(a.name||'').localeCompare(b.name||''))
+    .map(b=>`<option value="${b.id}">${escapeHTML(b.name||'Bike')} · ${escapeHTML(b.plate||'No number')}${b.status==='sold'?' (Sold)':''}</option>`).join('');
+  if(prev && bikes.some(b=>String(b.id)===prev)) sel.value = prev;
+  const body = document.getElementById('bhBody');
+  const bike = bikes.find(b=>String(b.id)===sel.value);
+  if(!bike){ body.innerHTML = `<div class="empty"><span class="big">📜</span>மேலே ஒரு Bike-ஐ தேர்ந்தெடுக்கவும்</div>`; return; }
+  const rentals = loadRentals().filter(r=>r.bikeId===bike.id)
+    .sort((a,b)=>(a.status==='active'?0:1)-(b.status==='active'?0:1) || (b.startDate||'').localeCompare(a.startDate||'') || b.id-a.id);
+  const datas = rentals.map(r=>({r, d:custReportData(r)}));
+  const maint = loadMaintList().filter(m=>m.bikeId===bike.id).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  const totDays = datas.reduce((s,x)=>s+x.d.days,0);
+  const totAmt = roundMoney(datas.reduce((s,x)=>s+x.d.amount,0));
+  const totPaid = roundMoney(datas.reduce((s,x)=>s+x.d.paid,0));
+  const totBal = roundMoney(datas.reduce((s,x)=>s+x.d.balance,0));
+  const totMaint = roundMoney(maint.reduce((s,m)=>s+(Number(m.cost)||0),0));
+  const active = datas.find(x=>x.d.ongoing);
+  const row=(k,v,cls='')=>`<div class="summary-row"><span>${k}</span><span class="amt ${cls}">${v}</span></div>`;
+  let h = `<div class="summary-card" style="margin-bottom:12px;">
+      ${row('Bike', escapeHTML(bike.name||'-'))}
+      ${row('Bike No', escapeHTML(bike.plate||'-'))}
+      ${row('இப்போது', active ? 'ஓடுது · '+escapeHTML(active.d.name) : (bike.status==='sold' ? 'Sold' : 'Available'), active?'amt-neg':'amt-pos')}
+      ${row('Rentals', datas.length)}
+      ${row('Total Days', totDays)}
+      ${row('Total Amount', '₹'+totAmt, 'amt-pos')}
+      ${row('Paid', '₹'+totPaid)}
+      ${row('Balance', '₹'+totBal, totBal>0?'amt-neg':'amt-pos')}
+      ${row('Maintenance செலவு', '₹'+totMaint, 'amt-neg')}
+      ${row('<b>லாபம் (Amount − Maintenance)</b>', '<b>₹'+roundMoney(totAmt-totMaint)+'</b>')}
+    </div>`;
+  h += `<button class="btn btn-outline btn-block" style="margin-bottom:12px;" onclick="toggleBH('rent')">${bhOpen.rent?'📁 Close':'📂 Open'} Rental History (${datas.length})</button>`;
+  if(bhOpen.rent){
+    h += datas.length ? datas.map(({r,d})=>`<div class="summary-card" style="margin-bottom:12px;">
+        ${row('Customer', escapeHTML(d.name))}
+        ${row('Phone', escapeHTML(d.phone))}
+        ${row('Rent Date', d.rentDate)}
+        ${row('Return Date', escapeHTML(d.returnDate), d.ongoing?'amt-neg':'')}
+        ${row('Total Days', d.days)}
+        ${row('Total Amount', '₹'+d.amount, 'amt-pos')}
+        ${d.balance ? row('Balance', '₹'+d.balance, 'amt-neg') : ''}
+        ${r.note ? `<div style="font-size:11.5px;opacity:.8;padding-top:6px;position:relative;z-index:1;">📝 ${escapeHTML(r.note)}</div>` : ''}
+      </div>`).join('') : `<div class="empty"><span class="big">🏍️</span>இந்த bike இதுவரை rent-க்கு போகவில்லை</div>`;
+  }
+  h += `<button class="btn btn-outline btn-block" style="margin-bottom:12px;" onclick="toggleBH('maint')">${bhOpen.maint?'📁 Close':'📂 Open'} Maintenance History (${maint.length})</button>`;
+  if(bhOpen.maint){
+    h += maint.length ? `<div class="summary-card" style="margin-bottom:12px;">${maint.map(m=>row(`${escapeHTML(m.type||'-')}<br><span style="font-size:11px;opacity:.7;font-weight:400;">${m.date?formatDMY(m.date):'-'}${m.notes?' · '+escapeHTML(m.notes):''}</span>`, '₹'+(Number(m.cost)||0))).join('')}</div>`
+      : `<div class="empty"><span class="big">🛠️</span>Maintenance பதிவு இல்லை</div>`;
+  }
+  body.innerHTML = h;
+}
+
+// ===== CUSTOMER REPORT (v4.22.0) =====
+let custReportFilter = 'all';
+let custReportOpen = false;   // default: Close
+function applyCustReportOpen(){
+  const list = document.getElementById('custReportList');
+  const btn = document.getElementById('custReportToggleBtn');
+  if(!list || !btn) return;
+  list.style.display = custReportOpen ? '' : 'none';
+  btn.textContent = custReportOpen ? '📁 Close Customer List' : '📂 Open Customer List';
+}
+function toggleCustReportList(){ custReportOpen = !custReportOpen; applyCustReportOpen(); }
+function custReportData(r){
+  const ongoing = r.status === 'active';
+  const endIso = ongoing ? todayStr() : (r.returnDate || todayStr());
+  const days = calcDays(r.startDate, endIso);
+  const amount = ongoing ? roundMoney(days * (r.rate||0)) : netRentalIncome(r);
+  const paid = roundMoney(totalPaidSoFar(r) + (ongoing ? 0 : (r.received||0)));
+  const balance = ongoing ? roundMoney(Math.max(0, amount - paid)) : roundMoney(Math.max(0, r.balance||0));
+  return {
+    name: r.customerName || '-', phone: r.customerPhone || '-', bike: r.bikeName || '-',
+    rentDate: formatDMY(r.startDate),
+    returnDate: formatDMY(endIso) + (ongoing ? ' (ongoing)' : ''),
+    days, amount, paid, balance, ongoing
+  };
+}
+function custReportText(d){
+  return `*MASS BIKE - Customer Report*\n\nCustomer\n${d.name}\nPhone\n${d.phone}\nBike\n${d.bike}\nRent Date\n${d.rentDate}\nReturn Date\n${d.returnDate}\nTotal Days\n${d.days}\nTotal Amount\n₹${d.amount}` +
+    (d.paid ? `\nPaid\n₹${d.paid}` : '') + (d.balance ? `\nBalance\n₹${d.balance}` : '');
+}
+const alertOpen = {service:false, challan:false};   // default: Close
+function alertToggleHead(key, text){
+  return `<div class="summary-row" style="border:none;"><span>${escapeHTML(text)}</span></div>
+    <button class="btn btn-outline btn-sm btn-block" id="alertBtn_${key}" style="margin:6px 0;" onclick="toggleAlert('${key}')">${alertOpen[key] ? '📁 Close' : '📂 Open'}</button>`;
+}
+function toggleAlert(key){
+  alertOpen[key] = !alertOpen[key];
+  const body = document.getElementById('alertBody_'+key), btn = document.getElementById('alertBtn_'+key);
+  if(body) body.style.display = alertOpen[key] ? '' : 'none';
+  if(btn) btn.textContent = alertOpen[key] ? '📁 Close' : '📂 Open';
+}
+function onCustReportPeriod(){
+  const v = document.getElementById('custReportPeriod').value;
+  document.getElementById('custReportRange').style.display = v==='custom' ? 'flex' : 'none';
+  renderCustomerReport();
+}
+function custReportRange(){
+  const el = document.getElementById('custReportPeriod');
+  const v = el ? el.value : 'all';
+  const t = todayStr(); const y = +t.slice(0,4), m = +t.slice(5,7);
+  const pad = n => String(n).padStart(2,'0');
+  const lastDay = (yy,mm) => new Date(Date.UTC(yy, mm, 0)).getUTCDate();
+  if(v==='month'){ return {from:`${y}-${pad(m)}-01`, to:`${y}-${pad(m)}-${pad(lastDay(y,m))}`, label: monthName(y,m)}; }
+  if(v==='lastmonth'){ const ly = m===1 ? y-1 : y, lm = m===1 ? 12 : m-1; return {from:`${ly}-${pad(lm)}-01`, to:`${ly}-${pad(lm)}-${pad(lastDay(ly,lm))}`, label: monthName(ly,lm)}; }
+  if(v==='custom'){
+    const f = document.getElementById('custRepFrom').value, to = document.getElementById('custRepTo').value;
+    return {from:f||'', to:to||'', label: (f||to) ? `${f?formatDMY(f):'…'} – ${to?formatDMY(to):'…'}` : ''};
+  }
+  return {from:'', to:'', label:''};
+}
+function monthName(y,m){ return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1] + ' ' + y; }
+function downloadCustReportExcel(){
+  const datas = window.__custReportDatas || [];
+  if(!datas.length){ alert('Download செய்ய data இல்லை / No data'); return; }
+  const headers = ['Customer','Phone','Bike','Rent Date','Return Date','Status','Total Days','Total Amount','Paid','Balance'];
+  const rows = datas.map(({d})=>[d.name, d.phone, d.bike, d.rentDate, d.returnDate.replace(' (ongoing)',''), d.ongoing?'Ongoing':'Returned', d.days, d.amount, d.paid, d.balance]);
+  rows.push(['TOTAL','','','','','', '', roundMoney(datas.reduce((s,x)=>s+x.d.amount,0)), roundMoney(datas.reduce((s,x)=>s+x.d.paid,0)), roundMoney(datas.reduce((s,x)=>s+x.d.balance,0))]);
+  downloadCSVFile(`mass-bike-customer-report-${todayStr().replace(/-/g,'')}.csv`, rowsToCSV(headers, rows));
+}
+function setCustReportFilter(f){ custReportFilter = f; renderCustomerReport(); }
+function openCustomerReportFor(encoded){
+  const q = decodeURIComponent(encoded||'');
+  document.querySelector('.tab-btn[data-tab="dashboard"]').click();
+  document.getElementById('custReportSearch').value = q;
+  custReportFilter = 'all';
+  custReportOpen = true;
+  renderCustomerReport();
+}
+function renderCustomerReport(){
+  const listEl = document.getElementById('custReportList');
+  if(!listEl) return;
+  document.querySelectorAll('.cr-filter').forEach(b=>{ const on=b.dataset.cr===custReportFilter; b.classList.toggle('btn-primary',on); b.classList.toggle('btn-outline',!on); });
+  const q = (document.getElementById('custReportSearch').value||'').trim().toLowerCase();
+  const qDigits = q.replace(/\D/g,'');
+  const rng = custReportRange();
+  let rentals = loadRentals().filter(r=>{
+    if(custReportFilter !== 'all' && r.status !== custReportFilter) return false;
+    if(rng.from && (r.startDate||'') < rng.from) return false;
+    if(rng.to && (r.startDate||'') > rng.to) return false;
+    if(!q) return true;
+    return (r.customerName||'').toLowerCase().includes(q) ||
+      (r.bikeName||'').toLowerCase().includes(q) ||
+      (qDigits.length >= 3 && (r.customerPhone||'').replace(/\D/g,'').includes(qDigits));
+  }).sort((a,b)=> (a.status==='active'?0:1)-(b.status==='active'?0:1) || (b.startDate||'').localeCompare(a.startDate||'') || b.id-a.id);
+  const datas = rentals.map(r=>({r, d:custReportData(r)}));
+  window.__custReportDatas = datas;
+  const totAmt = roundMoney(datas.reduce((s,x)=>s+x.d.amount,0));
+  const totBal = roundMoney(datas.reduce((s,x)=>s+x.d.balance,0));
+  document.getElementById('custReportSummary').innerHTML = datas.length ? `
+    <div class="summary-card" style="margin-bottom:12px;">
+      ${rng.label ? `<div class="summary-row"><span>காலம் (Rent Date)</span><span class="amt">${rng.label}</span></div>` : ''}
+      <div class="summary-row"><span>Rentals</span><span class="amt">${datas.length}</span></div>
+      <div class="summary-row"><span>Total Amount</span><span class="amt amt-pos">₹${totAmt}</span></div>
+      <div class="summary-row"><span>Total Balance</span><span class="amt ${totBal>0?'amt-neg':'amt-pos'}">₹${totBal}</span></div>
+    </div>` : '';
+  listEl.innerHTML = datas.length ? datas.map(({r,d})=>{
+    const row=(k,v,cls='')=>`<div class="summary-row"><span>${k}</span><span class="amt ${cls}">${escapeHTML(String(v))}</span></div>`;
+    return `<div class="summary-card" style="margin-bottom:12px;">
+      ${row('Customer', d.name)}
+      ${row('Phone', d.phone)}
+      ${row('Bike', d.bike)}
+      ${row('Rent Date', d.rentDate)}
+      ${row('Return Date', d.returnDate, d.ongoing?'amt-neg':'')}
+      ${row('Total Days', d.days)}
+      ${row('Total Amount', '₹'+d.amount, 'amt-pos')}
+      ${d.paid ? row('Paid', '₹'+d.paid) : ''}
+      ${d.balance ? row('Balance', '₹'+d.balance, 'amt-neg') : ''}
+      <div style="display:flex;gap:6px;margin-top:8px;">
+        <button class="btn btn-primary btn-sm" style="flex:1;" onclick="shareCustReport(${r.id})">📲 WhatsApp</button>
+        <button class="btn btn-outline btn-sm" style="flex:1;" onclick="copyCustReport(${r.id})">📋 Copy</button>
+        <button class="btn btn-outline btn-sm" style="flex:1;" onclick="pdfCustReport(${r.id})">📄 PDF</button>
+      </div>
+    </div>`;
+  }).join('') : `<div class="empty"><span class="big">📋</span>No rentals found</div>`;
+  applyCustReportOpen();
+  renderDashExtras();
+}
+let dashOutOpen = false;   // default: Close
+function applyDashOut(){
+  const list=document.getElementById('dashCustOutList'), btn=document.getElementById('dashOutToggleBtn');
+  if(!list||!btn) return;
+  const has = (window.__dashOutRows||[]).length > 0;
+  btn.style.display = has ? '' : 'none';
+  list.style.display = (has && dashOutOpen) ? '' : 'none';
+  btn.textContent = dashOutOpen ? '📁 Close Outstanding List' : '📂 Open Outstanding List';
+}
+function toggleDashOut(){ dashOutOpen = !dashOutOpen; applyDashOut(); }
+let longPendingOpen = false;   // default: Close
+function toggleLongPending(){
+  longPendingOpen = !longPendingOpen;
+  const list = document.getElementById('longPendingList');
+  if(list) list.style.display = longPendingOpen ? '' : 'none';
+  const btn = list && list.previousElementSibling;
+  if(btn) btn.textContent = longPendingOpen ? '📁 Close' : '📂 Open';
+}
+function renderDashExtras(){
+  if(!document.getElementById('dashBkBikes')) return;
+  const bikes = loadBikes();
+  document.getElementById('dashBkBikes').textContent = bikes.length;
+  document.getElementById('dashBkRentals').textContent = loadRentals().length;
+  document.getElementById('dashBkExpenses').textContent = loadExpenses().length;
+  document.getElementById('dashBkMaint').textContent = loadMaintList().length;
+  // Customer-wise Outstanding (All Time): active pending + returned balance
+  const custDue = {};
+  loadRentals().forEach(r=>{
+    const name=(r.customerName||'').trim()||'Unknown Customer';
+    const phone=(r.customerPhone||'').replace(/\D/g,'');
+    const key=name.toLowerCase()+'|'+phone;
+    let due=0;
+    if(r.status==='active'){ due=Math.max(0,calcDays(r.startDate,todayStr())*(r.rate||0)-totalPaidSoFar(r)); }
+    else due=Math.max(0,r.balance||0);
+    if(due<=0) return;
+    if(!custDue[key]) custDue[key]={name,phone,due:0,items:[]};
+    custDue[key].due += due;
+    const bk = bikes.find(b=>b.id===r.bikeId);
+    custDue[key].items.push({id:r.id, bike:(r.bikeName||'Bike')+(bk&&bk.plate?' ('+bk.plate+')':''), start:r.startDate, status:r.status, due:roundMoney(due)});
+  });
+  const rows=Object.values(custDue).sort((a,b)=>b.due-a.due);
+  window.__dashOutRows = rows;
+  const total = roundMoney(rows.reduce((s,c)=>s+c.due,0));
+  document.getElementById('dashCustOutstanding').innerHTML = rows.length
+    ? `<div class="summary-card" style="margin-bottom:12px;"><div class="summary-row"><span style="font-weight:700;">மொத்த பாக்கி · ${rows.length} customer(s)</span><span class="amt" style="color:#FF9C8F;font-size:17px;font-weight:800;">₹${total}</span></div></div>`
+    : `<div class="empty"><span class="big">✅</span>No outstanding customer balance</div>`;
+  document.getElementById('dashCustOutList').innerHTML = rows.map((c,i)=>`<div class="summary-card" style="margin-bottom:12px;">
+          <div class="summary-row" style="align-items:flex-start;">
+            <span style="font-weight:700;">${escapeHTML(c.name)}<br><span style="font-size:11px;opacity:.7;font-weight:400;">${escapeHTML(c.phone||'Phone இல்லை')} · ${c.items.length} rental(s)</span></span>
+            <span class="amt" style="color:#FF9C8F;font-weight:800;">₹${roundMoney(c.due)}</span>
+          </div>
+          ${c.items.map(it=>`<div class="summary-row" style="font-size:12px;align-items:flex-start;"><span>${escapeHTML(it.bike)}<br><span style="font-size:10.5px;opacity:.7;">${it.start?formatDMY(it.start):'-'} · ${it.status==='active'?'Active (ஓடுது)':'Returned'}</span></span><span>₹${it.due}</span></div>`).join('')}
+          <div style="display:flex;gap:8px;padding-top:10px;position:relative;z-index:1;">
+            <button class="btn btn-primary btn-sm" style="flex:1;" onclick="custOutWhatsApp(${i},'dash')">📲 WhatsApp</button>
+            <button class="btn btn-outline btn-sm" style="flex:1;" onclick="custOutCall(${i},'dash')">📞 Call</button>
+          </div>
+        </div>`).join('');
+  applyDashOut();
+}
+function shareCustReport(id){
+  const r = loadRentals().find(x=>x.id===id); if(!r) return;
+  const d = custReportData(r);
+  const ph = (r.customerPhone||'').replace(/\D/g,'');
+  window.open('https://wa.me/' + (ph ? waPhone(ph) : '') + '?text=' + encodeURIComponent(custReportText(d)), '_blank');
+}
+function copyCustReport(id){
+  const r = loadRentals().find(x=>x.id===id); if(!r) return;
+  const t = custReportText(custReportData(r)).replace(/\*/g,'');
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t).then(()=>alert('Copy ஆனது ✅')).catch(()=>prompt('Copy:', t));
+  } else prompt('Copy:', t);
+}
+function pdfCustReport(id){
+  const r = loadRentals().find(x=>x.id===id); if(!r) return;
+  const d = custReportData(r);
+  const lines = [
+    {text:'MASS BIKE - Customer Report', bold:true, size:16, gap:20},
+    {text:`Kadayanallur, Tamil Nadu · ${formatDMY(todayStr())}`, size:10, gap:20},
+    {text:`Customer: ${d.name}`, size:12},
+    {text:`Phone: ${d.phone}`, size:12},
+    {text:`Bike: ${d.bike}`, size:12},
+    {text:`Rent Date: ${d.rentDate}`, size:12},
+    {text:`Return Date: ${d.returnDate}`, size:12},
+    {text:`Total Days: ${d.days}`, size:12},
+    {text:`Total Amount: Rs.${d.amount}`, bold:true, size:13},
+  ];
+  if(d.paid) lines.push({text:`Paid: Rs.${d.paid}`, size:12});
+  if(d.balance) lines.push({text:`Balance: Rs.${d.balance}`, bold:true, size:12});
+  const safe = (d.name||'customer').replace(/[^A-Za-z0-9]+/g,'-').slice(0,30);
+  buildAndDownloadPdf(`mass-bike-${safe}-${todayStr().replace(/-/g,'')}.pdf`, lines);
 }
 
 function escapeHTML(str){
@@ -2489,6 +2885,7 @@ function saveRentEntry(){
   }
 
   if(advance < 0 || rate < 0){ alert('Advance / Rate எதிர்மறையாக இருக்கக்கூடாது / Advance and rate cannot be negative.'); return; }
+  if(startDate > todayStr()){ alert('Rent Date நாளைய / பிந்தைய தேதியாக இருக்கக்கூடாது!\n\nRent date cannot be in the future.'); return; }
   const counterBefore = localStorage.getItem(INVOICE_COUNTER_KEY);
   const rentals = loadRentals();
   rentals.push({
@@ -2586,6 +2983,15 @@ function saveReturnEntry(){
   const rentals = loadRentals();
   const rental = rentals.find(r=>r.id===rentalId);
   if(!rental) return;
+
+  if(returnDate < rental.startDate){
+    alert(`Return Date (${formatDMY(returnDate)}) Rent Date (${formatDMY(rental.startDate)})-க்கு முன்னால் இருக்கக்கூடாது!\n\nReturn date cannot be before rent date.`);
+    return;
+  }
+  if(returnDate > todayStr()){
+    alert('Return Date இன்றைய தேதியை விட பிந்தைய தேதியாக இருக்கக்கூடாது!\n\nReturn date cannot be in the future.');
+    return;
+  }
 
   if(endKM && rental.startKM && parseFloat(endKM) < parseFloat(rental.startKM)){
     alert(`End KM (${endKM}) Start KM (${rental.startKM})-ஐ விட குறைவா இருக்கக்கூடாது! / End KM cannot be less than Start KM.`);
@@ -2858,6 +3264,8 @@ function saveEditActiveRental(){
     alert('சரியான 10 digit Phone Number கொடுக்கவும் / Please enter a valid 10-digit phone number');
     return;
   }
+  if(!startDate){ alert('Rent Date கொடுக்கவும் / Please enter rent date'); return; }
+  if(startDate > todayStr()){ alert('Rent Date நாளைய / பிந்தைய தேதியாக இருக்கக்கூடாது!\n\nRent date cannot be in the future.'); return; }
 
   const rentals = loadRentals();
   const rental = rentals.find(r=>r.id===rentalId);
@@ -3602,12 +4010,15 @@ function renderChallans(){
   document.getElementById('challanAlertSection').innerHTML = (pending.length || dueBikes.length)
     ? `<div class="alert-card">
         <div class="alert-head">🚨 Challan / Fine</div>
+        ${alertToggleHead('challan', `Pending ₹${pendingTotal} (${pending.length})${dueBikes.length ? ' · Check: '+dueBikes.length+' பைக்' : ''}`)}
+        <div id="alertBody_challan" style="display:${alertOpen.challan?'':'none'};">
         ${pending.slice(0,3).map(c=>`<div class="summary-row" style="border-bottom:1px solid #EFC3B7;align-items:flex-start;">
           <span>${escapeHTML(c.customerName||'')} · ${escapeHTML(c.plate||'')}<br><span style="font-size:11px;color:#8a8272;font-weight:400;">${formatDMY(c.date)}${c.reason ? ' · ' + escapeHTML(c.reason) : ''}</span><br><span class="amt" style="color:var(--rust);font-size:13px;">₹${c.amount}</span></span>
           <div style="display:flex;flex-direction:column;gap:6px;">${c.customerPhone ? `<button class="btn btn-primary btn-sm" onclick="challanWhatsApp(${c.id})">📲 Remind</button>` : ''}<button class="btn btn-outline btn-sm" onclick="collectChallan(${c.id})">✓ Collected</button></div>
         </div>`).join('')}
         ${pending.length > 3 ? `<div style="font-size:12px;padding:6px 0;">+ ${pending.length-3} more pending challans</div>` : ''}
         ${dueBikes.length ? `<div class="summary-row" style="align-items:center;"><span>🔎 e-Challan சரிபார்க்க வேண்டியவை: ${dueBikes.length} பைக்</span><button class="btn btn-outline btn-sm" onclick="selectMenuTab('challans')">Open</button></div>` : ''}
+        </div>
       </div>`
     : '';
 
@@ -3915,6 +4326,26 @@ function closeDueReminder(){
   document.getElementById('dueReminderOverlay').classList.add('hide');
 }
 
+// ---- Customer-wise Outstanding: WhatsApp / Call (Reports tab) ----
+function custOutWhatsApp(i, src){
+  const c = (src==='dash' ? (window.__dashOutRows||[]) : (window.__custOutRows||[]))[i];
+  if(!c) return;
+  if(!c.phone){ alert('Phone number இல்லை / No phone number saved'); return; }
+  let text = `வணக்கம் ${c.name},\n`;
+  text += `MASS BIKE-ல உங்களுக்கு மொத்த பாக்கி ₹${roundMoney(c.due)}.\n\n`;
+  c.items.forEach(it=>{
+    text += `• ${it.bike} — ${it.start?formatDMY(it.start):'-'} (${it.status==='active'?'Active':'Returned'})\n`;
+  });
+  text += `\nதயவுசெய்து விரைவில் செலுத்தவும். நன்றி!\n\n`;
+  text += `Hello ${c.name}, please settle your pending balance with MASS BIKE at your earliest. Thank you!`;
+  window.open('https://wa.me/' + waPhone(c.phone) + '?text=' + encodeURIComponent(text), '_blank');
+}
+function custOutCall(i, src){
+  const c = (src==='dash' ? (window.__dashOutRows||[]) : (window.__custOutRows||[]))[i];
+  if(!c || !c.phone){ alert('Phone number இல்லை / No phone number saved'); return; }
+  window.location.href = 'tel:' + c.phone;
+}
+
 // ---- WhatsApp Reminder for a specific overdue rental ----
 function callCustomer(rentalId){
   const r = loadRentals().find(x=>x.id===rentalId);
@@ -3961,7 +4392,7 @@ setInterval(()=>{
 
 // Register the real same-origin service worker (sw.js) for genuine offline-first caching
 if('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')){
-  navigator.serviceWorker.register('./sw.js?v=4.11.0').catch(()=>{});
+  navigator.serviceWorker.register('./sw.js?v=4.22.0').catch(()=>{});
 }
 
 // Keep modal fields visible when the mobile keyboard opens
