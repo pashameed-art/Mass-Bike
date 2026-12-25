@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
-<title>MASS BIKE V4.25.0</title>
+<title>MASS BIKE V4.26.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -727,7 +727,7 @@
   <!-- BACKUP -->
   <section id="tab-backup" class="hide">
     <div class="summary-card">
-      <div class="summary-row"><span>App Version</span><span class="amt">v4.25.0</span></div>
+      <div class="summary-row"><span>App Version</span><span class="amt">v4.26.0</span></div>
       <div class="summary-row"><span>Bikes</span><span class="amt" id="bkBikes">0</span></div>
       <div class="summary-row"><span>Rentals</span><span class="amt" id="bkRentals">0</span></div>
       <div class="summary-row"><span>Expenses</span><span class="amt" id="bkExpenses">0</span></div>
@@ -810,7 +810,7 @@
 <button class="fab" id="fabBtn" onclick="handleFabClick()">+</button>
 
 <footer>
-  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.25.0</div>
+  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.26.0</div>
   <div style="margin-top:3px;">Data stored locally on this device · No internet needed</div>
 </footer>
 
@@ -1048,7 +1048,7 @@
   </div>
 </div>
 
-<!-- OWNER PAYMENT MODAL (v4.25.0) -->
+<!-- OWNER PAYMENT MODAL (v4.26.0) -->
 <div class="overlay hide" id="ownerPayOverlay">
   <div class="modal">
     <h3>💰 Owner-க்கு பணம் கொடுத்தது</h3>
@@ -1064,7 +1064,7 @@
   </div>
 </div>
 
-<!-- BIKE SWAP MODAL (v4.25.0) -->
+<!-- BIKE SWAP MODAL (v4.26.0) -->
 <div class="overlay hide" id="swapModalOverlay">
   <div class="modal">
     <h3>🔄 Bike மாற்று (Swap)</h3>
@@ -1284,8 +1284,8 @@
 </div>
 
 <script>
-let __repSink; // report cards removed in V4.25.0; old calculations write here and are discarded
-const APP_VERSION = '4.25.0';
+let __repSink; // report cards removed in V4.26.0; old calculations write here and are discarded
+const APP_VERSION = '4.26.0';
 const STORAGE_KEY = 'massBikeV4_bikes';
 const INVOICE_COUNTER_KEY = 'massBikeV4_invoiceCounter';
 const RENTAL_KEY = 'massBikeV4_rentals';
@@ -2413,7 +2413,7 @@ function bikeCardHTML(b){
     <div class="bike-actions">
       <button class="btn btn-outline btn-sm" onclick="openBikeHistory(${b.id})">📜 History</button>
       <button class="btn btn-outline btn-sm" onclick="editBike(${b.id})">Edit</button>
-      <button class="btn btn-outline btn-sm" onclick="openSoldModal(${b.id})">💸 Sold</button>
+      ${b.ownership==='outside' ? '' : `<button class="btn btn-outline btn-sm" onclick="openSoldModal(${b.id})">💸 Sold</button>`}
       <button class="btn btn-danger btn-sm" onclick="deleteBike(${b.id})">Delete</button>
     </div>
   </div>`;
@@ -2432,7 +2432,7 @@ function clearExpensesAndMaint(){
   alert('✅ Expenses & Maintenance நீக்கப்பட்டது.');
 }
 
-// ===== OUTSIDE BIKES / OWNERS (v4.25.0) =====
+// ===== OUTSIDE BIKES / OWNERS (v4.26.0) =====
 // வெளி bike: bike.ownership='outside', ownerName, ownerPhone, ownerMonthly (₹/மாதம்), ownerFrom, ownerTo.
 // Owner-க்கு கட்டணம் = ஒவ்வொரு மாதமும் (அந்த மாதத்தில் வைத்திருந்த நாட்கள் / அந்த மாத நாட்கள்) × மாத வாடகை.
 // முழு மாதம் வைத்திருந்தால் சரியாக மாத வாடகை. Owner-க்கு கொடுத்த பணம்: massBikeV4_ownerPays.
@@ -2508,6 +2508,7 @@ function readOwnerFields(){
   return {ownership:'outside', ownerName, ownerPhone, ownerMonthly, ownerFrom, ownerTo};
 }
 function applyOwnerStatus(b){
+  if(!b.status) b = {...b, status:'available'};
   if(b.ownership==='outside' && b.ownerTo && b.status!=='rented' && b.status!=='sold') return {...b, status:'owner'};
   if(b.status==='owner' && !(b.ownership==='outside' && b.ownerTo)) return {...b, status:'available'};
   return b;
@@ -2581,7 +2582,7 @@ function ownerWhatsApp(i){
   window.open('https://wa.me/' + (o.phone ? waPhone(o.phone) : '') + '?text=' + encodeURIComponent(L.join('\n')), '_blank');
 }
 
-// ===== BIKE SWAP (v4.25.0) =====
+// ===== BIKE SWAP (v4.26.0) =====
 // பழைய rental: Swap தேதியில் "Returned" ஆக முடியும் (அந்த நாட்கள் × rate). அதே customer-க்கு
 // புதிய bike-இல் Swap தேதியிலிருந்து புதிய rental தொடங்கும். கட்டிய பணம் பழைய bike தொகையை விட
 // அதிகமாக இருந்தால், மீதி பணம் புதிய rental-க்கு (advance / payment) மாற்றப்படும்.
@@ -2633,6 +2634,7 @@ function saveSwap(){
   if(swapDate < r.startDate){ alert(`Swap தேதி Rent Date (${formatDMY(r.startDate)})-க்கு முன்னால் இருக்கக்கூடாது!`); return; }
   if(swapDate > todayStr()){ alert('Swap தேதி நாளைய / பிந்தைய தேதியாக இருக்கக்கூடாது!'); return; }
   if(rate <= 0){ alert('புதிய bike வாடகை (rate) கொடுக்கவும்'); return; }
+  if(nb.ownership==='outside' && nb.ownerFrom && swapDate < nb.ownerFrom){ alert(`🤝 இந்த வெளி bike-ஐ Owner-இடம் ${formatDMY(nb.ownerFrom)} அன்றுதான் எடுத்தீர்கள். அதற்கு முந்தைய Swap தேதி போட முடியாது.`); return; }
   const oldLabel = `${r.bikeName}${ob&&ob.plate?' ('+ob.plate+')':''}`, newLabel = `${nb.name}${nb.plate?' ('+nb.plate+')':''}`;
   const stamp = formatDMY(swapDate);
   let updatedRentals;
@@ -2680,7 +2682,7 @@ function saveSwap(){
   alert(`✅ ${r.customerName}: ${newLabel} கொடுக்கப்பட்டது.`);
 }
 
-// ===== BIKE HISTORY (v4.25.0) =====
+// ===== BIKE HISTORY (v4.26.0) =====
 const bhOpen = {rent:true, maint:false};
 function openBikeHistory(id){
   selectMenuTab('bikehistory');
@@ -2745,7 +2747,7 @@ function renderBikeHistory(){
   body.innerHTML = h;
 }
 
-// ===== CUSTOMER REPORT (v4.25.0) =====
+// ===== CUSTOMER REPORT (v4.26.0) =====
 let custReportFilter = 'all';
 let custReportOpen = false;   // default: Close
 function applyCustReportOpen(){
@@ -3128,6 +3130,10 @@ function deleteBike(id){
     alert('⚠️ இந்த பைக் இப்போ வாடகைக்கு போய் இருக்கு! Delete பண்ண முடியாது.\n\n⚠️ This bike currently has an active rental! It cannot be deleted until it is returned.');
     return;
   }
+  if(bike.ownership==='outside' && ownerCost(bike,'','') > 0){
+    alert(`🤝 இது வெளி bike (${bike.ownerName||'Owner'}). Delete செய்தால் Owner கணக்கில் இந்த bike-இன் வாடகை ₹${ownerCost(bike,'','')} காணாமல் போகும்.\n\nOwner-இடம் திருப்பிக் கொடுத்திருந்தால், Delete வேண்டாம் — Edit செய்து "திருப்பிக் கொடுத்த தேதி" போடுங்கள்.`);
+    if(!confirm('இருந்தாலும் Delete செய்யவா?')) return;
+  }
   if(!confirm(`Delete ${bike.name}?\n\n${bike.plate}\n\nAre you sure?`)) return;
   const list = loadBikes().filter(b=>b.id!==id);
   saveBikes(list, true);
@@ -3232,6 +3238,7 @@ function saveRentEntry(){
 
   if(advance < 0 || rate < 0){ alert('Advance / Rate எதிர்மறையாக இருக்கக்கூடாது / Advance and rate cannot be negative.'); return; }
   if(startDate > todayStr()){ alert('Rent Date நாளைய / பிந்தைய தேதியாக இருக்கக்கூடாது!\n\nRent date cannot be in the future.'); return; }
+  if(bike.ownership==='outside' && bike.ownerFrom && startDate < bike.ownerFrom){ alert(`🤝 இந்த வெளி bike-ஐ Owner-இடம் ${formatDMY(bike.ownerFrom)} அன்றுதான் எடுத்தீர்கள். அதற்கு முந்தைய Rent Date போட முடியாது.`); return; }
   const counterBefore = localStorage.getItem(INVOICE_COUNTER_KEY);
   const rentals = loadRentals();
   rentals.push({
@@ -3962,6 +3969,7 @@ function resetAllData(){
     localStorage.removeItem('massBikeV4_autobackup');
     localStorage.removeItem(CHALLAN_KEY);
     localStorage.removeItem(JF_KEY);
+    localStorage.removeItem(OWNER_PAY_KEY);
     localStorage.removeItem(CHALLAN_CHECK_KEY);
   }catch(e){}
 
@@ -4091,7 +4099,7 @@ function renderJafer(){
 let jfForm = null;
 function jfClose(){ jfForm = null; document.getElementById('jfModalOverlay').classList.add('hide'); }
 const jfV = id => { const e = document.getElementById(id); return e ? e.value.trim() : ''; };
-function jfBikeOpts(f, none){ return (none?`<option value="">${none}</option>`:'')+loadBikes().filter(b=>b.status!=='sold'&&(!f||f(b))).map(b=>`<option value="${jfId(b.id)}">${escapeHTML(b.name)} (${escapeHTML(b.plate)})${b.status==='rented'?' · வாடகையில்':b.status==='service'?' · Service':''}</option>`).join(''); }
+function jfBikeOpts(f, none){ return (none?`<option value="">${none}</option>`:'')+loadBikes().filter(b=>b.status!=='sold'&&b.status!=='owner'&&(!f||f(b))).map(b=>`<option value="${jfId(b.id)}">${escapeHTML(b.name)} (${escapeHTML(b.plate)})${b.status==='rented'?' · வாடகையில்':b.status==='service'?' · Service':''}</option>`).join(''); }
 function jfOpen(kind, id){
   const o = jfLoad(), fd = (l,h) => `<div class="field"><label>${l}</label>${h}</div>`, date = `<input type="date" id="jD" max="${todayStr()}" value="${todayStr()}">`, note = p => fd('குறிப்பு (விருப்பம்)',`<input type="text" id="jN" placeholder="${p}">`);
   let t = '', h = '';
@@ -4740,7 +4748,7 @@ setInterval(()=>{
 
 // Register the real same-origin service worker (sw.js) for genuine offline-first caching
 if('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')){
-  navigator.serviceWorker.register('./sw.js?v=4.25.0').catch(()=>{});
+  navigator.serviceWorker.register('./sw.js?v=4.26.0').catch(()=>{});
 }
 
 // Keep modal fields visible when the mobile keyboard opens
