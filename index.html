@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
-<title>MASS BIKE V4.28.0</title>
+<title>MASS BIKE V4.28.1</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -731,7 +731,7 @@
   <!-- BACKUP -->
   <section id="tab-backup" class="hide">
     <div class="summary-card">
-      <div class="summary-row"><span>App Version</span><span class="amt">v4.28.0</span></div>
+      <div class="summary-row"><span>App Version</span><span class="amt">v4.28.1</span></div>
       <div class="summary-row"><span>Bikes</span><span class="amt" id="bkBikes">0</span></div>
       <div class="summary-row"><span>Rentals</span><span class="amt" id="bkRentals">0</span></div>
       <div class="summary-row"><span>Expenses</span><span class="amt" id="bkExpenses">0</span></div>
@@ -744,7 +744,7 @@
       <span class="big">⬇️</span>
       Download all your data as a backup file. Keep it safe on your phone.
       <div style="margin-top:14px;">
-        <button class="btn btn-primary btn-block" onclick="downloadBackup()">Download Backup File</button>
+        <button class="btn btn-primary btn-block" onclick="if(DG.okBackup())downloadBackup()">Download Backup File</button>
       </div>
     </div>
 
@@ -814,7 +814,7 @@
 <button class="fab" id="fabBtn" onclick="handleFabClick()">+</button>
 
 <footer>
-  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.28.0</div>
+  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.28.1</div>
   <div style="margin-top:3px;">Data stored locally on this device · No internet needed</div>
 </footer>
 
@@ -1339,8 +1339,64 @@
 </div>
 
 <script>
+/* ===== DATA GUARD: படிக்க முடியாத (பழுதான) data-வைக் காலி என்று எடுத்து, அதன் மேல் எழுதுவதைத் தடுக்கும் ===== */
+const DG=(()=>{
+  const KEYS={"massBikeV4_bikes": ["வண்டிகள்", "a"], "massBikeV4_rentals": ["வாடகை", "a"], "massBikeV4_expenses": ["Expense", "a"], "massBikeV4_maintenance": ["Maintenance", "a"], "massBikeV4_challans": ["Challan", "a"], "massBikeV4_challanChecks": ["Challan Check", "o"], "massBikeV4_fineChecks": ["Fine Check", "a"], "massBikeV4_ownerPays": ["Owner Payment", "a"], "massBikeV4_jafer": ["Jafer", "o"]},SNAP={"key": "massBikeV4_autobackup", "map": {"massBikeV4_bikes": "bikes", "massBikeV4_rentals": "rentals", "massBikeV4_expenses": "expenses", "massBikeV4_maintenance": "maintenance"}};
+  let off=false,ref=[],tm=0;const was={};
+  const get=k=>localStorage.getItem(k);
+  const bad=k=>{const d=KEYS[k];if(!d)return false;const v=get(k);if(v===null)return false;try{const a=JSON.parse(v);if(a===null)return false;return d[1]==='a'?!Array.isArray(a):(typeof a!=='object'||Array.isArray(a))}catch(e){return true}};
+  const list=()=>Object.keys(KEYS).filter(bad),any=()=>list().length>0;
+  const names=l=>l.map(k=>'❌ '+KEYS[k][0]).join('\n');
+  const TXT='\n\nஇந்தப் பகுதி காலியாகத் தெரியும், ஆனால் data இன்னும் phone-ல் உள்ளது. சரி செய்யும் வரை இதில் புதிய பதிவு சேமிக்கப்படாது.\n\nமேலே உள்ள சிவப்பு அட்டையில் மீட்கவும்.';
+  function refuse(k){if(!ref.includes(k))ref.push(k);if(tm)return;tm=setTimeout(()=>{const l=ref;ref=[];tm=0;paint();alert('⛔ சேமிக்கப்படவில்லை! Data பழுதாகியுள்ளது:\n\n'+names(l)+TXT)},40)}
+  /* form Save-க்கு முன்: பழுதான பகுதி என்றால் நிறுத்து (எழுதியது அப்படியே இருக்கும்) */
+  const stop=ks=>{const l=ks.filter(bad);l.forEach(refuse);return l.length>0};
+  const orig=Storage.prototype.setItem;
+  Storage.prototype.setItem=function(k,v){if(!off&&this===localStorage&&KEYS[k]&&bad(k)){refuse(k);const e=new Error('data guard');e.dg=true;throw e}return orig.call(this,k,v)};
+  /* முழுமையாக உள்ள பதிவுகளை மட்டும் எடு */
+  function salv(raw){
+    const out=[];let i=0;raw=String(raw||'');
+    while((i=raw.indexOf('{',i))>=0){
+      let d=0,q=false,j=i,ok=false;
+      for(const m=Math.min(raw.length,i+20000);j<m;j++){const c=raw[j];if(q){if(c==='\\')j++;else if(c==='"')q=false}else if(c==='"')q=true;else if(c==='{')d++;else if(c==='}'&&--d===0){ok=true;break}}
+      let v=null;if(ok)try{v=JSON.parse(raw.slice(i,j+1))}catch(e){}
+      if(v&&(v.id!==undefined||v.name!==undefined)){out.push(v);i=j+1}else i++;
+    }
+    return out;
+  }
+  const good=k=>KEYS[k][1]==='a'?salv(get(k)):[];
+  function snap(k){if(!SNAP||!SNAP.map[k])return null;try{const b=JSON.parse(get(SNAP.key)),l=b&&b[SNAP.map[k]];return Array.isArray(l)&&l.length?{l,at:b.savedAt}:null}catch(e){return null}}
+  function dl(k){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([get(k)||''],{type:'text/plain;charset=utf-8'}));a.download='BROKEN-'+k+'.txt';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1500)}
+  function put(k,l){dl(k);off=true;try{localStorage.setItem(k,JSON.stringify(l))}catch(e){alert('⚠️ சேமிப்பிடம் நிரம்பியுள்ளது. மீட்க முடியவில்லை.');return}finally{off=false}
+    alert('✅ '+KEYS[k][0]+': '+l.length+' பதிவுகள் மீட்கப்பட்டன.\n\nகடைசிப் பதிவுகள் சரியாக உள்ளனவா என்று பார்க்கவும்.');location.reload()}
+  const act={
+    fix(k){const l=good(k);if(l.length&&confirm(KEYS[k][0]+': '+l.length+' பதிவுகள் மீட்கப்படும். பழுதான இடத்தில் இருந்த பதிவு விடுபடலாம்.\n\n(பழுதான data முதலில் file ஆக download ஆகும்.)\n\nதொடரவா?'))put(k,l)},
+    snap(k){const s=snap(k);if(s&&confirm(KEYS[k][0]+': உள் Backup-லிருந்து '+s.l.length+' பதிவுகள் மீட்கவா?\n\nஎடுத்தது: '+new Date(s.at).toLocaleString('en-IN')))put(k,s.l)},
+    dl,
+    empty(k){if(!confirm('⚠️ '+KEYS[k][0]+' பகுதியைக் காலியாகத் தொடங்கவா?\n\nமுதலில் Backup-லிருந்து மீட்க முயற்சிப்பது நல்லது.')||!confirm('இறுதி உறுதி: '+KEYS[k][0]+' காலியாகும். (பழுதான data file ஆக download ஆகும்.)'))return;dl(k);localStorage.removeItem(k);setTimeout(()=>location.reload(),600)}
+  };
+  function paint(){
+    let b=document.getElementById('dgBox');const l=list();l.forEach(k=>was[k]=1);
+    if(!l.length){if(b)b.remove();return}
+    if(!b){b=document.createElement('div');b.id='dgBox';const h=document.querySelector('header');h?h.after(b):document.body.prepend(b);b.onclick=ev=>{const t=ev.target.closest('button[data-dg]');if(t)act[t.dataset.dg](t.dataset.k)}}
+    b.style.cssText='margin:12px;padding:14px;border:2px solid #d9534f;border-radius:14px;background:#fff;color:#222;font-size:14px;line-height:1.45;position:relative;z-index:2';
+    const B=(a,k,t,c)=>`<button type="button" data-dg="${a}" data-k="${k}" style="display:block;width:100%;margin-top:8px;padding:12px;border-radius:10px;font-size:14px;font-weight:700;${c}">${t}</button>`,G='background:#0b6b57;color:#fff;border:0',S='background:#eef4f2;color:#0b6b57;border:1px solid #c9dcd6',D='background:#fdeeee;color:#b42318;border:1px solid #f0c4c0';
+    b.innerHTML='<b style="color:#b42318;font-size:16px">⚠️ பழுதான data ('+l.length+')</b><div style="font-size:12.5px;margin-top:4px">காலியாகத் தெரிந்தாலும் data அழியவில்லை. சரி செய்யும் வரை இந்தப் பகுதியில் எதுவும் சேமிக்கப்படாது.</div>'+l.map(k=>{const n=good(k).length,s=snap(k);return '<div style="border-top:1px solid #ddd;margin-top:10px;padding-top:10px"><b>❌ '+KEYS[k][0]+'</b>'+(s?B('snap',k,'🕘 உள் Backup-லிருந்து '+s.l.length+' பதிவுகள்',G):'')+(n?B('fix',k,'🛠️ முழுமையாக உள்ள '+n+' பதிவுகளை மீட்டு எடு',s?S:G):'')+B('dl',k,'⬇️ Download',S)+B('empty',k,'காலியாகத் தொடங்கு',D)+'</div>'}).join('')+'<div style="font-size:12.5px;margin-top:10px">♻️ Drive Backup-லிருந்து மீட்க: <b>Sale Profit Book → Backup → Restore</b></div>';
+  }
+  /* Restore: பழுதானதை file ஆக எடுத்துவிட்டு, அதன் மேல் எழுத அனுமதி */
+  const allow=fn=>{list().forEach(dl);off=true;try{return fn()}finally{off=false;paint()}};
+  const okBackup=()=>!any()||confirm('⚠️ சில data பழுதாகியுள்ளது:\n\n'+names(list())+'\n\nஇந்த Backup-ல் அந்தப் பகுதி காலியாக இருக்கும். அப்படியும் எடுக்கவா?');
+  const block=()=>{const l=list();if(!l.length)return false;paint();alert('⛔ முதலில் பழுதான data-வை மீட்கவும்:\n\n'+names(l)+'\n\nமேலே உள்ள சிவப்பு அட்டையில் பார்க்கவும்.');return true};
+  const start=()=>{paint();const l=list();if(l.length)setTimeout(()=>alert('⚠️ Data பழுதாகியுள்ளது:\n\n'+names(l)+TXT),300)};
+  document.readyState==='loading'?document.addEventListener('DOMContentLoaded',start):start();
+  /* வேறு tab / Sale Profit Book-ல் மீட்டால் இங்கும் புதுப்பி */
+  addEventListener('storage',()=>{if(Object.keys(was).some(k=>!bad(k)))location.reload();else paint()});
+  return{bad,any,list,stop,allow,okBackup,block};
+})();
+</script>
+<script>
 let __repSink; // report cards removed in V4.28.0; old calculations write here and are discarded
-const APP_VERSION = '4.28.0';
+const APP_VERSION = '4.28.1';
 const STORAGE_KEY = 'massBikeV4_bikes';
 const INVOICE_COUNTER_KEY = 'massBikeV4_invoiceCounter';
 const RENTAL_KEY = 'massBikeV4_rentals';
@@ -1374,6 +1430,7 @@ function safeSet(key, value, allowEmpty){
     mirrorAutoBackup(!!allowEmpty);
     return true;
   }catch(e){
+    if(e && e.dg) return false;
     alert('⚠️ Save பண்ண முடியலை! Storage full-ஆ இருக்கலாம். Data loss ஆகாம இருக்க, Backup tab-க்கு போய் உடனே Download Backup File பண்ணி பாருங்க.\n\n⚠️ Save failed! Storage may be full. Please go to Backup tab and download a backup immediately.');
     return false;
   }
@@ -1395,12 +1452,14 @@ function transactionalSet(entries){
         else localStorage.setItem(s.key, s.prev);
       }catch(rollbackErr){ /* best effort */ }
     });
+    if(err && err.dg) return false;
     alert('⚠️ Save பண்ண முடியலை! Storage full-ஆ இருக்கலாம். மாற்றங்கள் rollback ஆகி, பழைய நிலைக்கு திரும்பியுள்ளது — data inconsistent ஆகாது.\n\n⚠️ Save failed! Changes were rolled back to the previous state so your rental and bike records stay consistent. Please free up storage (Backup tab) and try again.');
     return false;
   }
 }
 function mirrorAutoBackup(force){
   try{
+    if(DG.any()) return; // பழுதான data நல்ல உள் Backup-ஐ மாற்றக் கூடாது
     const snapshot = {
       bikes: JSON.parse(localStorage.getItem(STORAGE_KEY)) || [],
       rentals: JSON.parse(localStorage.getItem(RENTAL_KEY)) || [],
@@ -1419,14 +1478,14 @@ function mirrorAutoBackup(force){
   }catch(e){ /* best-effort only, never block the main save */ }
 }
 function saveBikes(bikes, allowEmpty){
-  safeSet(STORAGE_KEY, bikes, allowEmpty);
+  return safeSet(STORAGE_KEY, bikes, allowEmpty);
 }
 function loadRentals(){
-  try{ return JSON.parse(localStorage.getItem(RENTAL_KEY)) || []; }
+  try{ const a = JSON.parse(localStorage.getItem(RENTAL_KEY)); return Array.isArray(a) ? a : []; }
   catch(e){ return []; }
 }
 function saveRentals(rentals, allowEmpty){
-  safeSet(RENTAL_KEY, rentals, allowEmpty);
+  return safeSet(RENTAL_KEY, rentals, allowEmpty);
 }
 function todayStr(){
   // Always compute today's date in IST (UTC+5:30), regardless of the device's own
@@ -1533,14 +1592,14 @@ const MAINT_KEY = 'massBikeV4_maintenance';
 
 
 function loadExpenses(){
-  try{ return JSON.parse(localStorage.getItem(EXPENSE_KEY)) || []; }
+  try{ const a = JSON.parse(localStorage.getItem(EXPENSE_KEY)); return Array.isArray(a) ? a : []; }
   catch(e){ return []; }
 }
 function saveExpenses(list, allowEmpty){
   return safeSet(EXPENSE_KEY, list, allowEmpty);
 }
 function loadMaintList(){
-  try{ return JSON.parse(localStorage.getItem(MAINT_KEY)) || []; }
+  try{ const a = JSON.parse(localStorage.getItem(MAINT_KEY)); return Array.isArray(a) ? a : []; }
   catch(e){ return []; }
 }
 function saveMaintList(list, allowEmpty){
@@ -1629,7 +1688,7 @@ function updateFilterButtonStyles(active){
 
 // V4.6.3 SAFE RECOVERY: use only a non-empty safety snapshot on the same origin.
 // Never create demo/sample data and never mark the app installed before real data is loaded.
-if(bikes.length === 0){
+if(bikes.length === 0 && !DG.any()){
   try{
     const backup = JSON.parse(localStorage.getItem('massBikeV4_autobackup'));
     const useful = backup && Array.isArray(backup.bikes) && backup.bikes.length > 0;
@@ -2482,6 +2541,7 @@ function bikeCardHTML(b){
 
 // ===== CLEAR EXPENSES + MAINTENANCE (no backup) =====
 function clearExpensesAndMaint(){
+  if(DG.block()) return;
   const e = loadExpenses().length, m = loadMaintList().length;
   if(!e && !m){ alert('Expenses, Maintenance ஏற்கனவே காலி.'); return; }
   if(!confirm(`Expenses (${e}) + Maintenance (${m}) records நிரந்தரமாக நீக்கப்படும். Backup இல்லை, திரும்பக் கொண்டுவர முடியாது.\n\nதொடரவா?`)) return;
@@ -3288,7 +3348,7 @@ function saveBike(){
     if(ownerRes.sync) list = list.map(b=>b.ownership==='outside' && ownerIdOf(b)===ownerRes.id
       ? {...b, ownerId:ownerRes.id, ownerName:own.ownerName, ownerPhone: own.ownerPhone || b.ownerPhone || ''} : b);
   }
-  saveBikes(list);
+  if(saveBikes(list) === false) return;
   closeModal();
   document.getElementById('searchInput').value = '';
   render();
@@ -3330,12 +3390,13 @@ function openSoldModal(id){
 function saveBikeSold(id){
   const d=(document.getElementById('sdDate')||{}).value;
   if(!d){ alert('விற்ற தேதியைத் தேர்ந்தெடுக்கவும்.'); return; }
+  if(d > todayStr()){ alert('⛔ '+formatDMY(d)+' வருங்காலத் தேதி. Save செய்ய முடியாது.\n\nதேதியைச் சரி செய்யவும்.'); return; }
   const amt=parseFloat((document.getElementById('sdAmt')||{}).value)||0;
   const note=((document.getElementById('sdNote')||{}).value||'').trim();
   const list=loadBikes();
   const bike=list.find(b=>b.id===id); if(!bike) return;
   if(loadRentals().some(r=>r.bikeId===id && r.status==='active')){ alert('Active rental உள்ளது.'); return; }
-  saveBikes(list.map(b=>b.id===id ? {...b, status:'sold', soldDate:d, soldAmount:amt, soldNote:note} : b));
+  if(saveBikes(list.map(b=>b.id===id ? {...b, status:'sold', soldDate:d, soldAmount:amt, soldNote:note} : b)) === false) return;
   closeSoldModal(); render();
 }
 function undoBikeSold(id){
@@ -3391,6 +3452,7 @@ function saveAddPayment(){
   const note = document.getElementById('paymentNote').value.trim();
 
   if(amount <= 0){ alert('Please enter a valid payment amount'); return; }
+  if(date > todayStr()){ alert('⛔ '+formatDMY(date)+' வருங்காலத் தேதி. Save செய்ய முடியாது.\n\nதேதியைச் சரி செய்யவும்.'); return; }
   const _rn = loadRentals().find(r=>r.id === rentalId);
   if(_rn && _rn.status === 'active'){
     const _due = roundMoney(calcDays(_rn.startDate, todayStr()) * (_rn.rate||0) - totalPaidSoFar(_rn));
@@ -3411,7 +3473,7 @@ function saveAddPayment(){
     if(r.status === 'returned') out.balance = roundMoney((r.balance||0) - amount);
     return out;
   });
-  saveRentals(updated);
+  if(saveRentals(updated) === false) return;
   closeAddPaymentModal();
   render();
 }
@@ -3656,6 +3718,7 @@ function saveExpense(){
   const editExpenseId = document.getElementById('editExpenseId').value;
 
   if(amount <= 0){ alert('Please enter a valid amount'); return; }
+  if(date > todayStr()){ alert('⛔ '+formatDMY(date)+' வருங்காலத் தேதி. Save செய்ய முடியாது.\n\nதேதியைச் சரி செய்யவும்.'); return; }
 
   let list = loadExpenses();
   if(editExpenseId){
@@ -3665,7 +3728,7 @@ function saveExpense(){
   } else {
     list.push({id: Date.now(), bikeId: bike?bike.id:null, bikeName: bike?bike.name:'', category, amount, date, note});
   }
-  saveExpenses(list);
+  if(saveExpenses(list) === false) return;
   closeExpenseModal();
   document.getElementById('expenseSearchInput').value = '';
   render();
@@ -3723,6 +3786,7 @@ function saveMaint(){
   const editMaintId = document.getElementById('editMaintId').value;
 
   if(!bike){ alert('Please select a bike'); return; }
+  if(date > todayStr()){ alert('⛔ '+formatDMY(date)+' வருங்காலத் தேதி. Save செய்ய முடியாது.\n\nதேதியைச் சரி செய்யவும்.'); return; }
 
   let list = loadMaintList();
   if(editMaintId){
@@ -3732,7 +3796,7 @@ function saveMaint(){
   } else {
     list.push({id: Date.now(), bikeId: bike.id, bikeName: bike.name, type, date, cost, nextDue, nextDueKM});
   }
-  saveMaintList(list);
+  if(saveMaintList(list) === false) return;
   closeMaintModal();
   document.getElementById('maintSearchInput').value = '';
   render();
@@ -3882,7 +3946,7 @@ function saveEditActiveRental(){
     ]);
     if(!ok) return;
   } else {
-    saveRentals(updatedRentals);
+    if(saveRentals(updatedRentals) === false) return;
   }
 
   closeEditActiveModal();
@@ -3937,7 +4001,7 @@ function saveEditReturnedRental(){
   const balance = roundMoney(totalAmount + fine - discount - totalPaidSoFar(rental) - received);
 
   const updated = rentals.map(r => r.id === id ? {...r, totalAmount, fine, discount, received, balance} : r);
-  saveRentals(updated);
+  if(saveRentals(updated) === false) return;
   closeEditReturnedModal();
   render();
 }
@@ -4189,6 +4253,7 @@ function downloadCSVFile(filename, csvContent){
 }
 // ---- RESET ALL DATA (start fresh) ----
 function resetAllData(){
+  if(DG.block()) return;
   const firstConfirm = confirm('⚠️ இது Bikes, Rentals, Expenses, Maintenance — எல்லா data-வையும் நிரந்தரமா நீக்கிவிடும்.\n\nதொடர்ந்து முன், Backup எடுத்துக்கொண்டீர்களா?\n\n⚠️ This will PERMANENTLY delete all Bikes, Rentals, Expenses, and Maintenance data.\n\nHave you already downloaded a backup? Continue?');
   if(!firstConfirm) return;
 
@@ -4272,7 +4337,7 @@ function jfLoad(){
   return {phone:String(o.phone||'').replace(/\D/g,''), open:Number(o.open)||0, rates:rates.length ? rates : [{from:jfNow(), amt:2000}],
     jobs:(Array.isArray(o.jobs) ? o.jobs : []).filter(j => j && j.id != null && /^\d{4}-\d{2}-\d{2}$/.test(j.date))};
 }
-function jfPut(o){ try{ localStorage.setItem(JF_KEY, JSON.stringify(o)); return true; }catch(e){ alert('⚠️ Save ஆகவில்லை. Storage நிரம்பியிருக்கலாம்.'); return false; } }
+function jfPut(o){ try{ localStorage.setItem(JF_KEY, JSON.stringify(o)); return true; }catch(e){ if(!(e && e.dg)) alert('⚠️ Save ஆகவில்லை. Storage நிரம்பியிருக்கலாம்.'); return false; } }
 const jfNext = ym => { let [y,m] = ym.split('-').map(Number); m++; if(m>12){ m=1; y++; } return y+'-'+String(m).padStart(2,'0'); };
 const jfPrev = ym => { let [y,m] = ym.split('-').map(Number); m--; if(m<1){ m=12; y--; } return y+'-'+String(m).padStart(2,'0'); };
 const jfRate = (o,ym) => { let a = 0; o.rates.forEach(x => { if(x.from <= ym) a = x.amt; }); return a; };
@@ -4425,7 +4490,7 @@ function loadChallans(){
 }
 function saveChallans(list){
   try{ localStorage.setItem(CHALLAN_KEY, JSON.stringify(list)); return true; }
-  catch(e){ alert('Challan data சேமிக்க முடியவில்லை (storage நிரம்பியிருக்கலாம்).'); return false; }
+  catch(e){ if(!(e && e.dg)) alert('Challan data சேமிக்க முடியவில்லை (storage நிரம்பியிருக்கலாம்).'); return false; }
 }
 function loadChallanChecks(){
   try{ const o = JSON.parse(localStorage.getItem(CHALLAN_CHECK_KEY) || '{}'); return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {}; }catch(e){ return {}; }
@@ -4496,6 +4561,7 @@ function saveChallan(){
   const amount = parseFloat(document.getElementById('cAmount').value);
   if(!bike){ alert('Bike தேர்ந்தெடுக்கவும்.'); return; }
   if(!date){ alert('Challan தேதியை உள்ளிடவும்.'); return; }
+  if(date > todayStr()){ alert('⛔ '+formatDMY(date)+' வருங்காலத் தேதி. Save செய்ய முடியாது.\n\nதேதியைச் சரி செய்யவும்.'); return; }
   if(!(amount > 0)){ alert('சரியான Fine amount உள்ளிடவும்.'); return; }
   const whoId = parseInt(document.getElementById('cWho').value) || 0;
   const rental = whoId ? loadRentals().find(r=>r.id === whoId) : null;
@@ -4782,6 +4848,7 @@ function cleanOldData(){
   const keep = rentals.filter(r => r.status === 'active');
   const nRet = rentals.length - keep.length;
   const nExp = loadExpenses().length, nMaint = loadMaintList().length, nCh = loadChallans().length, nChk = Object.keys(loadChallanChecks()).length;
+  if(DG.block()) return;
   if(!nRet && !nExp && !nMaint && !nCh && !nChk){ alert('நீக்க வேண்டிய பழைய data எதுவும் இல்லை.'); return; }
   const msg = 'இவை நிரந்தரமாக நீக்கப்படும்:\n\n'
     + '• Returned Rentals: ' + nRet + '\n'
@@ -4840,6 +4907,7 @@ function applyBackupData(data){
   }
   if(!confirm(`Backup Version: ${data.version || 'unknown'} · App Version: ${APP_VERSION}\nRecords: ${(data.bikes||[]).length} bikes, ${(data.rentals||[]).length} rentals, ${(data.expenses||[]).length} expenses, ${(data.maintenance||[]).length} maintenance${integrityWarning}\n\nRestore செய்தால் தற்போதைய data மாற்றப்படும். தொடரவா? (முன்னதாக தற்போதைய data-வின் backup file தானாக download ஆகும்.)\nContinue? Your current data will be downloaded as a backup first.`)) return false;
   downloadBackup('before-restore');
+  const okAll = DG.allow(() => {
   const okLocalRestore = transactionalSet([
     {key: STORAGE_KEY, value: data.bikes || []},
     {key: RENTAL_KEY, value: data.rentals || []},
@@ -4852,6 +4920,8 @@ function applyBackupData(data){
   if(data.jafer && typeof data.jafer === 'object' && !Array.isArray(data.jafer)) jfPut(data.jafer);
   if(Array.isArray(data.fineChecks)) saveFineChecks(data.fineChecks.filter(c => c && typeof c === 'object' && c.id != null && c.rentalId != null && /^\d{4}-\d{2}-\d{2}$/.test(String(c.date||''))));
   if(Array.isArray(data.ownerPays)) saveOwnerPays(data.ownerPays.filter(p => p && typeof p === 'object' && p.id != null && p.ownerKey));
+  return true; });
+  if(!okAll) return false;
   (data.rentals || []).forEach(r => bumpInvoiceCounterIfNeeded(r && r.invoiceNo));
   alert('Restore complete!');
   render();
@@ -4905,6 +4975,7 @@ async function gdList(tok){
   return f.filter(x => (x.name||'').indexOf(GD_PRE)===0);
 }
 async function gdBackup(){
+  if(!DG.okBackup()) return;
   try{
     const data = bikeBackupData();
     if(!(data.bikes.length + data.rentals.length + data.expenses.length + data.maintenance.length)){ alert('Backup செய்ய data இல்லை. / No data to back up.'); return; }
