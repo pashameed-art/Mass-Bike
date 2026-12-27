@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
-<title>MASS BIKE V4.28.2</title>
+<title>MASS BIKE V4.28.3</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -740,7 +740,7 @@
   <!-- BACKUP -->
   <section id="tab-backup" class="hide">
     <div class="summary-card">
-      <div class="summary-row"><span>App Version</span><span class="amt">v4.28.2</span></div>
+      <div class="summary-row"><span>App Version</span><span class="amt">v4.28.3</span></div>
       <div class="summary-row"><span>Bikes</span><span class="amt" id="bkBikes">0</span></div>
       <div class="summary-row"><span>Rentals</span><span class="amt" id="bkRentals">0</span></div>
       <div class="summary-row"><span>Expenses</span><span class="amt" id="bkExpenses">0</span></div>
@@ -823,7 +823,7 @@
 <button class="fab" id="fabBtn" onclick="handleFabClick()">+</button>
 
 <footer>
-  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.28.2</div>
+  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.28.3</div>
   <div style="margin-top:3px;">Data stored locally on this device · No internet needed</div>
 </footer>
 
@@ -1405,7 +1405,7 @@ const DG=(()=>{
 </script>
 <script>
 let __repSink; // report cards removed in V4.28.0; old calculations write here and are discarded
-const APP_VERSION = '4.28.2';
+const APP_VERSION = '4.28.3';
 const STORAGE_KEY = 'massBikeV4_bikes';
 const INVOICE_COUNTER_KEY = 'massBikeV4_invoiceCounter';
 const RENTAL_KEY = 'massBikeV4_rentals';
@@ -1904,7 +1904,7 @@ function render(){
     ? shownHistory.map(rentalCardHTML).join('')
     : (rentalFilter==='active' || rentalFilter==='long' ? '' : `<div class="empty"><span class="big">📋</span>No matching completed rentals</div>`);
 
-  // Reports / Dashboard கணக்கு: எல்லா returned rentals-உம். Rentals பக்க search / filter இதைப் பாதிக்கக் கூடாது (v4.28.2)
+  // Reports / Dashboard கணக்கு: எல்லா returned rentals-உம். Rentals பக்க search / filter இதைப் பாதிக்கக் கூடாது (v4.28.3)
   const history = rentals.filter(r=>r.status==='returned');
 
   // expenses
@@ -2935,6 +2935,8 @@ function saveSwap(){
   if(!swapDate){ alert('Swap தேதி கொடுக்கவும்'); return; }
   if(swapDate < r.startDate){ alert(`Swap தேதி Rent Date (${formatDMY(r.startDate)})-க்கு முன்னால் இருக்கக்கூடாது!`); return; }
   if(swapDate > todayStr()){ alert('Swap தேதி நாளைய / பிந்தைய தேதியாக இருக்கக்கூடாது!'); return; }
+  if(bikeBusy(nb.id, r.id)) return;
+  if(endKM && r.startKM && parseFloat(endKM) < parseFloat(r.startKM)){ alert(`பழைய வண்டியின் End KM (${endKM}), Start KM (${r.startKM})-ஐ விடக் குறைவாக இருக்கக்கூடாது!`); return; }
   if(rate <= 0){ alert('புதிய bike வாடகை (rate) கொடுக்கவும்'); return; }
   if(nb.ownership==='outside' && nb.ownerFrom && swapDate < nb.ownerFrom){ alert(`🤝 இந்த வெளி bike-ஐ Owner-இடம் ${formatDMY(nb.ownerFrom)} அன்றுதான் எடுத்தீர்கள். அதற்கு முந்தைய Swap தேதி போட முடியாது.`); return; }
   const oldLabel = `${r.bikeName}${ob&&ob.plate?' ('+ob.plate+')':''}`, newLabel = `${nb.name}${nb.plate?' ('+nb.plate+')':''}`;
@@ -2963,7 +2965,7 @@ function saveSwap(){
     updatedRentals = rentals.map(x=>x.id===id ? closed : x).concat([fresh]);
   }
   const updatedBikes = bikes.map(b=>{
-    if(b.id===r.bikeId){ const u = {...b, status:'available'}; if(endKM) u.currentKM = endKM; return u; }
+    if(b.id===r.bikeId){ const u = {...b, status:'available'}; if(endKM && (!b.currentKM || parseFloat(endKM) > parseFloat(b.currentKM))) u.currentKM = endKM; return u; }
     if(b.id===nb.id) return {...b, status:'rented'};
     return b;
   });
@@ -3548,6 +3550,12 @@ function openRentModal(){
 function closeRentModal(){
   document.getElementById('rentModalOverlay').classList.add('hide');
 }
+/* இந்த வண்டி வேறு ஒருவரிடம் வாடகையில் உள்ளதா (வேறு window-ல் பதிந்ததையும் கண்டுபிடிக்கும்) */
+function bikeBusy(bikeId, exceptRentalId){
+  const r = loadRentals().find(x=>x.status==='active' && x.bikeId===bikeId && x.id!==exceptRentalId);
+  if(r){ alert(`⛔ ${r.bikeName} ஏற்கெனவே வாடகையில் உள்ளது!\n\n👤 ${r.customerName}\n📅 ${formatDMY(r.startDate)} முதல்\n\nமுதலில் அதை Return செய்யவும், அல்லது வேறு வண்டியைத் தேர்ந்தெடுக்கவும்.`); render(); return true; }
+  return false;
+}
 function saveRentEntry(){
   const bikeId = parseInt(document.getElementById('rBike').value);
   const bikes = loadBikes();
@@ -3560,6 +3568,7 @@ function saveRentEntry(){
   const advance = parseFloat(document.getElementById('rAdvance').value) || 0;
 
   if(!bike){ alert('Please select a bike'); return; }
+  if(bikeBusy(bike.id)) return;
   if(!customerName){ alert('Customer name is required'); return; }
   const phoneDigits = normalizePhone(customerPhone);
   if(!phoneDigits || phoneDigits.length !== 10){
@@ -3966,6 +3975,7 @@ function saveEditActiveRental(){
   if(!newBike){ alert('Please select a bike'); return; }
 
   const bikeChanged = newBikeId !== rental.bikeId;
+  if(bikeChanged && bikeBusy(newBikeId, rentalId)) return;
   if((bikeChanged || startDate !== rental.startDate) && newBike.ownership==='outside' && newBike.ownerFrom && startDate < newBike.ownerFrom){
     alert(`🤝 இந்த வெளி bike-ஐ Owner-இடம் ${formatDMY(newBike.ownerFrom)} அன்றுதான் எடுத்தீர்கள். அதற்கு முந்தைய Rent Date போட முடியாது.`);
     return;
