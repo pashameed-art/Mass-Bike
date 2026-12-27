@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
-<title>MASS BIKE V4.28.3</title>
+<title>MASS BIKE V4.28.4</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -480,6 +480,8 @@
     body.printing-receipt #receiptModalOverlay .modal-actions{display:none !important;}
     body.printing-receipt main, body.printing-receipt section{display:none !important;}
   }
+/* விரலுக்கு ஏற்ற அளவு */
+.tab-btn{min-height:44px}
 </style>
 </head>
 <body>
@@ -740,7 +742,7 @@
   <!-- BACKUP -->
   <section id="tab-backup" class="hide">
     <div class="summary-card">
-      <div class="summary-row"><span>App Version</span><span class="amt">v4.28.3</span></div>
+      <div class="summary-row"><span>App Version</span><span class="amt">v4.28.4</span></div>
       <div class="summary-row"><span>Bikes</span><span class="amt" id="bkBikes">0</span></div>
       <div class="summary-row"><span>Rentals</span><span class="amt" id="bkRentals">0</span></div>
       <div class="summary-row"><span>Expenses</span><span class="amt" id="bkExpenses">0</span></div>
@@ -823,7 +825,7 @@
 <button class="fab" id="fabBtn" onclick="handleFabClick()">+</button>
 
 <footer>
-  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.28.3</div>
+  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.28.4</div>
   <div style="margin-top:3px;">Data stored locally on this device · No internet needed</div>
 </footer>
 
@@ -1405,7 +1407,7 @@ const DG=(()=>{
 </script>
 <script>
 let __repSink; // report cards removed in V4.28.0; old calculations write here and are discarded
-const APP_VERSION = '4.28.3';
+const APP_VERSION = '4.28.4';
 const STORAGE_KEY = 'massBikeV4_bikes';
 const INVOICE_COUNTER_KEY = 'massBikeV4_invoiceCounter';
 const RENTAL_KEY = 'massBikeV4_rentals';
@@ -1904,7 +1906,7 @@ function render(){
     ? shownHistory.map(rentalCardHTML).join('')
     : (rentalFilter==='active' || rentalFilter==='long' ? '' : `<div class="empty"><span class="big">📋</span>No matching completed rentals</div>`);
 
-  // Reports / Dashboard கணக்கு: எல்லா returned rentals-உம். Rentals பக்க search / filter இதைப் பாதிக்கக் கூடாது (v4.28.3)
+  // Reports / Dashboard கணக்கு: எல்லா returned rentals-உம். Rentals பக்க search / filter இதைப் பாதிக்கக் கூடாது (v4.28.4)
   const history = rentals.filter(r=>r.status==='returned');
 
   // expenses
