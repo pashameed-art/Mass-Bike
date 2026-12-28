@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
-<title>MASS BIKE V4.28.8</title>
+<title>MASS BIKE V4.28.9</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -743,7 +743,7 @@
   <!-- BACKUP -->
   <section id="tab-backup" class="hide">
     <div class="summary-card">
-      <div class="summary-row"><span>App Version</span><span class="amt">v4.28.8</span></div>
+      <div class="summary-row"><span>App Version</span><span class="amt">v4.28.9</span></div>
       <div class="summary-row"><span>Bikes</span><span class="amt" id="bkBikes">0</span></div>
       <div class="summary-row"><span>Rentals</span><span class="amt" id="bkRentals">0</span></div>
       <div class="summary-row"><span>Expenses</span><span class="amt" id="bkExpenses">0</span></div>
@@ -826,7 +826,7 @@
 <button class="fab" id="fabBtn" onclick="handleFabClick()">+</button>
 
 <footer>
-  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.28.8</div>
+  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.28.9</div>
   <div style="margin-top:3px;">Data stored locally on this device · No internet needed</div>
 </footer>
 
@@ -1409,7 +1409,7 @@ const DG=(()=>{
 </script>
 <script>
 let __repSink; // report cards removed in V4.28.0; old calculations write here and are discarded
-const APP_VERSION = '4.28.8';
+const APP_VERSION = '4.28.9';
 const STORAGE_KEY = 'massBikeV4_bikes';
 const INVOICE_COUNTER_KEY = 'massBikeV4_invoiceCounter';
 const RENTAL_KEY = 'massBikeV4_rentals';
@@ -1936,7 +1936,7 @@ function render(){
     ? shownHistory.map(rentalCardHTML).join('')
     : (rentalFilter==='active' || rentalFilter==='long' ? '' : `<div class="empty"><span class="big">📋</span>No matching completed rentals</div>`);
 
-  // Reports / Dashboard கணக்கு: எல்லா returned rentals-உம். Rentals பக்க search / filter இதைப் பாதிக்கக் கூடாது (v4.28.8)
+  // Reports / Dashboard கணக்கு: எல்லா returned rentals-உம். Rentals பக்க search / filter இதைப் பாதிக்கக் கூடாது (v4.28.9)
   const history = rentals.filter(r=>r.status==='returned');
 
   // expenses
@@ -2335,7 +2335,8 @@ function render(){
   document.getElementById('bkMaint').textContent = loadMaintList().length;
 
   // service due alert (dashboard) — date-based OR KM-based
-  const upcomingService = loadMaintList().filter(m=>{
+  const upcomingService = loadMaintList().filter((m,i,all)=>{
+    if((m.nextDue || m.nextDueKM) && maintDone(m, all)) return false;
     let dateDue = false, kmDue = false;
     if(m.nextDue){
       const days = Math.round((new Date(m.nextDue) - new Date(todayStr())) / 86400000);
@@ -2400,15 +2401,25 @@ function expenseCardHTML(e){
   </div>`;
 }
 
+// ஒரே bike + ஒரே வகை: புதிய பதிவு வந்தால் பழையதன் "அடுத்த தேதி" முடிந்துவிட்டது. (Repair ஒவ்வொன்றும் தனி வேலை.)
+// விற்ற / Owner-இடம் திருப்பிய bike-க்கும் எச்சரிக்கை வேண்டாம்
+function maintDone(m, list){
+  const b = loadBikes().find(x=>x.id===m.bikeId);
+  if(b && (b.status==='sold' || b.status==='owner')) return true;
+  if(m.type==='Repair') return false;
+  return (list||loadMaintList()).some(x => x.id!==m.id && x.bikeId===m.bikeId && x.type===m.type &&
+    ((x.date||'') > (m.date||'') || ((x.date||'')===(m.date||'') && Number(x.id) > Number(m.id))));
+}
 function dueStatus(nextDue){
   if(!nextDue) return '';
   const days = Math.round((new Date(nextDue) - new Date(todayStr())) / 86400000);
   if(days < 0) return `<span class="due-tag due-over">Overdue</span>`;
   if(days <= 7) return `<span class="due-tag due-soon">Due soon</span>`;
-  return `<span class="due-tag due-ok">Due ${nextDue}</span>`;
+  return `<span class="due-tag due-ok">Due ${formatDMY(nextDue)}</span>`;
 }
 
 function maintCardHTML(m){
+  const done = (m.nextDue || m.nextDueKM) && maintDone(m);
   const bike = loadBikes().find(b=>b.id===m.bikeId);
   const kmDueSoon = m.nextDueKM && bike && bike.currentKM && (parseFloat(bike.currentKM) >= parseFloat(m.nextDueKM) - 200);
   const kmOverdue = m.nextDueKM && bike && bike.currentKM && (parseFloat(bike.currentKM) >= parseFloat(m.nextDueKM));
@@ -2418,8 +2429,8 @@ function maintCardHTML(m){
       <div class="bike-icon">🛠️</div>
       <div class="bike-info">
         <div class="name">${escapeHTML(m.bikeName)}${bike ? ' ('+escapeHTML(bike.plate)+')' : ''} · ${escapeHTML(m.type)}</div>
-        <div class="meta">Done: ${formatDMY(m.date)} ${m.nextDue ? dueStatus(m.nextDue) : ''}
-          ${m.nextDueKM ? `<br>Next Due KM: ${escapeHTML(m.nextDueKM)} ${kmOverdue ? '<span class="due-tag due-over">KM Overdue</span>' : (kmDueSoon ? '<span class="due-tag due-soon">KM Due Soon</span>' : '')}` : ''}
+        <div class="meta">Done: ${formatDMY(m.date)} ${done ? '<span class="due-tag due-ok">✅ முடிந்தது</span>' : (m.nextDue ? dueStatus(m.nextDue) : '')}
+          ${m.nextDueKM && !done ? `<br>Next Due KM: ${escapeHTML(m.nextDueKM)} ${kmOverdue ? '<span class="due-tag due-over">KM Overdue</span>' : (kmDueSoon ? '<span class="due-tag due-soon">KM Due Soon</span>' : '')}` : ''}
         </div>
       </div>
     </div>
@@ -4476,11 +4487,13 @@ let jfMonth = '';
 const jfNow = () => todayStr().slice(0,7);
 const jfId = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 function jfLoad(){
+  // Workshop செலவு = இணைந்த Maintenance பதிவின் இப்போதைய தொகை (மாற்றினாலும், நீக்கினாலும் ஒத்துப் போகும்)
+  const mt = new Map(loadMaintList().map(m => [String(m.id), Number(m.cost)||0]));
   let o = null; try{ o = JSON.parse(localStorage.getItem(JF_KEY) || 'null'); }catch(e){}
   if(!o || typeof o !== 'object' || Array.isArray(o)) o = {};
   const rates = (Array.isArray(o.rates) ? o.rates : []).filter(x => x && /^\d{4}-\d{2}$/.test(x.from) && Number(x.amt) >= 0).map(x => ({from:x.from, amt:Number(x.amt)})).sort((a,b)=>a.from.localeCompare(b.from));
   return {phone:String(o.phone||'').replace(/\D/g,''), open:Number(o.open)||0, rates:rates.length ? rates : [{from:jfNow(), amt:2000}],
-    jobs:(Array.isArray(o.jobs) ? o.jobs : []).filter(j => j && j.id != null && /^\d{4}-\d{2}-\d{2}$/.test(j.date))};
+    jobs:(Array.isArray(o.jobs) ? o.jobs : []).filter(j => j && j.id != null && /^\d{4}-\d{2}-\d{2}$/.test(j.date)).map(j => j.maintId ? {...j, cost: mt.get(String(j.maintId)) || 0} : j)};
 }
 function jfPut(o){ try{ localStorage.setItem(JF_KEY, JSON.stringify(o)); return true; }catch(e){ if(!(e && e.dg)) alert('⚠️ Save ஆகவில்லை. Storage நிரம்பியிருக்கலாம்.'); return false; } }
 const jfNext = ym => { let [y,m] = ym.split('-').map(Number); m++; if(m>12){ m=1; y++; } return y+'-'+String(m).padStart(2,'0'); };
@@ -5189,7 +5202,8 @@ function getDueSummary(){
     const days = calcDays(r.startDate, todayStr());
     return days >= 29;
   });
-  const serviceDue = loadMaintList().filter(m=>{
+  const serviceDue = loadMaintList().filter((m,i,all)=>{
+    if((m.nextDue || m.nextDueKM) && maintDone(m, all)) return false;
     let due = false;
     if(m.nextDue){
       const days = Math.round((new Date(m.nextDue) - new Date(todayStr())) / 86400000);
