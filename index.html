@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
-<title>MASS BIKE V4.28.7</title>
+<title>MASS BIKE V4.28.8</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -743,7 +743,7 @@
   <!-- BACKUP -->
   <section id="tab-backup" class="hide">
     <div class="summary-card">
-      <div class="summary-row"><span>App Version</span><span class="amt">v4.28.7</span></div>
+      <div class="summary-row"><span>App Version</span><span class="amt">v4.28.8</span></div>
       <div class="summary-row"><span>Bikes</span><span class="amt" id="bkBikes">0</span></div>
       <div class="summary-row"><span>Rentals</span><span class="amt" id="bkRentals">0</span></div>
       <div class="summary-row"><span>Expenses</span><span class="amt" id="bkExpenses">0</span></div>
@@ -826,7 +826,7 @@
 <button class="fab" id="fabBtn" onclick="handleFabClick()">+</button>
 
 <footer>
-  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.28.7</div>
+  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.28.8</div>
   <div style="margin-top:3px;">Data stored locally on this device · No internet needed</div>
 </footer>
 
@@ -1409,17 +1409,39 @@ const DG=(()=>{
 </script>
 <script>
 let __repSink; // report cards removed in V4.28.0; old calculations write here and are discarded
-const APP_VERSION = '4.28.7';
+const APP_VERSION = '4.28.8';
 const STORAGE_KEY = 'massBikeV4_bikes';
 const INVOICE_COUNTER_KEY = 'massBikeV4_invoiceCounter';
 const RENTAL_KEY = 'massBikeV4_rentals';
 
+// சேதமான Backup-இலிருந்து வந்த காலிப் பதிவு / எழுத்தாக உள்ள தொகை முழு Report-ஐயும் NaN ஆக்கக் கூடாது.
+// "70" → 70; "abc" → 0 (அசல் மதிப்பு _raw-இல் இருக்கும்)
+const NUM_FIELDS = {
+  bike:['rate','soldAmount','ownerMonthly'],
+  rental:['rate','advance','totalAmount','fine','discount','received','balance'],
+  expense:['amount'], maint:['cost'], pay:['amount']
+};
+const numBad = v => v != null && v !== '' && typeof v !== 'number' && !Number.isFinite(Number(v));
+function cleanRows(a, kind){
+  if(!Array.isArray(a)) return [];
+  const out = a.filter(x => x && typeof x === 'object');
+  out.forEach(x => {
+    NUM_FIELDS[kind].forEach(f => {
+      const v = x[f];
+      if(v == null || v === '' || typeof v === 'number') return;
+      if(numBad(v)) x._raw = {...(x._raw||{}), [f]: v};
+      x[f] = numBad(v) ? 0 : Number(v);
+    });
+    if(kind === 'rental' && x.payments != null) x.payments = cleanRows(x.payments, 'pay');
+  });
+  return out;
+}
 function loadBikes(){
   try{
     const raw = localStorage.getItem(STORAGE_KEY);
     if(raw === null) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    return cleanRows(parsed, 'bike');
   }catch(e){ return []; }
 }
 function safeSet(key, value, allowEmpty){
@@ -1494,7 +1516,7 @@ function saveBikes(bikes, allowEmpty){
   return safeSet(STORAGE_KEY, bikes, allowEmpty);
 }
 function loadRentals(){
-  try{ const a = JSON.parse(localStorage.getItem(RENTAL_KEY)); return Array.isArray(a) ? a : []; }
+  try{ return cleanRows(JSON.parse(localStorage.getItem(RENTAL_KEY)), 'rental'); }
   catch(e){ return []; }
 }
 function saveRentals(rentals, allowEmpty){
@@ -1605,14 +1627,14 @@ const MAINT_KEY = 'massBikeV4_maintenance';
 
 
 function loadExpenses(){
-  try{ const a = JSON.parse(localStorage.getItem(EXPENSE_KEY)); return Array.isArray(a) ? a : []; }
+  try{ return cleanRows(JSON.parse(localStorage.getItem(EXPENSE_KEY)), 'expense'); }
   catch(e){ return []; }
 }
 function saveExpenses(list, allowEmpty){
   return safeSet(EXPENSE_KEY, list, allowEmpty);
 }
 function loadMaintList(){
-  try{ const a = JSON.parse(localStorage.getItem(MAINT_KEY)); return Array.isArray(a) ? a : []; }
+  try{ return cleanRows(JSON.parse(localStorage.getItem(MAINT_KEY)), 'maint'); }
   catch(e){ return []; }
 }
 function saveMaintList(list, allowEmpty){
@@ -1914,7 +1936,7 @@ function render(){
     ? shownHistory.map(rentalCardHTML).join('')
     : (rentalFilter==='active' || rentalFilter==='long' ? '' : `<div class="empty"><span class="big">📋</span>No matching completed rentals</div>`);
 
-  // Reports / Dashboard கணக்கு: எல்லா returned rentals-உம். Rentals பக்க search / filter இதைப் பாதிக்கக் கூடாது (v4.28.7)
+  // Reports / Dashboard கணக்கு: எல்லா returned rentals-உம். Rentals பக்க search / filter இதைப் பாதிக்கக் கூடாது (v4.28.8)
   const history = rentals.filter(r=>r.status==='returned');
 
   // expenses
@@ -3066,6 +3088,7 @@ function renderBikeHistory(){
         ${row('Total Days', d.days)}
         ${row('Total Amount', '₹'+d.amount, 'amt-pos')}
         ${d.balance ? row('Balance', '₹'+d.balance, 'amt-neg') : ''}
+        ${d.refund ? row('↩️ திருப்பித் தர வேண்டியது', '₹'+d.refund, 'amt-neg') : ''}
         ${r.note ? `<div style="font-size:11.5px;opacity:.8;padding-top:6px;position:relative;z-index:1;">📝 ${escapeHTML(r.note)}</div>` : ''}
       </div>`).join('') : `<div class="empty"><span class="big">🏍️</span>இந்த bike இதுவரை rent-க்கு போகவில்லை</div>`;
   }
@@ -3099,12 +3122,13 @@ function custReportData(r){
     name: r.customerName || '-', phone: r.customerPhone || '-', bike: r.bikeName || '-',
     rentDate: formatDMY(r.startDate),
     returnDate: formatDMY(endIso) + (ongoing ? ' (ongoing)' : ''),
-    days, amount, paid, balance, ongoing
+    days, amount, paid, balance, ongoing,
+    refund: !ongoing && (r.balance||0) < -0.004 ? roundMoney(-r.balance) : 0
   };
 }
 function custReportText(d){
   return `*MASS BIKE - Customer Report*\n\nCustomer\n${d.name}\nPhone\n${d.phone}\nBike\n${d.bike}\nRent Date\n${d.rentDate}\nReturn Date\n${d.returnDate}\nTotal Days\n${d.days}\nTotal Amount\n₹${d.amount}` +
-    (d.paid ? `\nPaid\n₹${d.paid}` : '') + (d.balance ? `\nBalance\n₹${d.balance}` : '');
+    (d.paid ? `\nPaid\n₹${d.paid}` : '') + (d.balance ? `\nBalance\n₹${d.balance}` : '') + (d.refund ? `\nRefund Due (திருப்பித் தர வேண்டியது)\n₹${d.refund}` : '');
 }
 const alertOpen = {service:false, challan:false};   // default: Close
 function alertToggleHead(key, text){
@@ -3193,6 +3217,7 @@ function renderCustomerReport(){
       ${row('Total Amount', '₹'+d.amount, 'amt-pos')}
       ${d.paid ? row('Paid', '₹'+d.paid) : ''}
       ${d.balance ? row('Balance', '₹'+d.balance, 'amt-neg') : ''}
+        ${d.refund ? row('↩️ திருப்பித் தர வேண்டியது', '₹'+d.refund, 'amt-neg') : ''}
       <div style="display:flex;gap:6px;margin-top:8px;">
         <button class="btn btn-primary btn-sm" style="flex:1;" onclick="shareCustReport(${r.id})">📲 WhatsApp</button>
         <button class="btn btn-outline btn-sm" style="flex:1;" onclick="copyCustReport(${r.id})">📋 Copy</button>
@@ -3299,6 +3324,7 @@ function pdfCustReport(id){
   ];
   if(d.paid) lines.push({text:`Paid: Rs.${d.paid}`, size:12});
   if(d.balance) lines.push({text:`Balance: Rs.${d.balance}`, bold:true, size:12});
+  if(d.refund) lines.push({text:`Refund Due to Customer: Rs.${d.refund}`, bold:true, size:12});
   const safe = (d.name||'customer').replace(/[^A-Za-z0-9]+/g,'-').slice(0,30);
   buildAndDownloadPdf(`mass-bike-${safe}-${todayStr().replace(/-/g,'')}.pdf`, lines);
 }
@@ -4121,6 +4147,8 @@ document.getElementById('editReturnedModalOverlay').addEventListener('click', (e
   if(e.target.id === 'editReturnedModalOverlay') closeEditReturnedModal();
 });
 
+// Balance எதிர்மறை: Return ஆனது = திருப்பித் தர வேண்டியது; ஓடும் வாடகை = Advance மீதி
+function balLbl(b, isActive){ return b < 0 ? (isActive ? 'Advance மீதி' : '↩️ திருப்பித் தர வேண்டியது') : 'Balance Amount'; }
 function openReceipt(rentalId){
   const r = loadRentals().find(x=>x.id===rentalId);
   if(!r) return;
@@ -4154,8 +4182,8 @@ function openReceipt(rentalId){
     <div class="summary-row" style="${balance>0
         ? 'background:#FCEEE9;border:1.5px solid #EFC3B7;border-radius:12px;padding:12px 14px;margin-top:8px;'
         : 'border-top:1px dashed var(--line);margin-top:4px;padding-top:10px;'}">
-      <span style="font-weight:700;${balance>0?'color:var(--rust);':''}">${balance>0?'⚠️ Balance Amount (Pending)':'Balance Amount'}</span>
-      <span class="amt" style="font-size:${balance>0?'18px':'15px'};font-weight:800;color:${balance>0?'var(--rust)':'var(--green)'};">₹${balance}</span>
+      <span style="font-weight:700;${balance>0?'color:var(--rust);':''}">${balance>0?'⚠️ Balance Amount (Pending)':balLbl(balance, isActive)}</span>
+      <span class="amt" style="font-size:${balance>0?'18px':'15px'};font-weight:800;color:${balance>0?'var(--rust)':'var(--green)'};">₹${Math.abs(balance)}</span>
     </div>
   `;
   document.getElementById('receiptModalOverlay').classList.remove('hide');
@@ -4194,7 +4222,7 @@ function downloadReceiptPDF(){
   if(fine) lines.push({text:`Fine / Late Charge: Rs.${fine}`, size:11});
   if(discount) lines.push({text:`Discount: Rs.${discount}`, size:11});
   lines.push({text:`Paid Amount: Rs.${paid}`, size:11, gap:26});
-  lines.push({text:`${balance>0?'Balance Amount (PENDING)':'Balance Amount'}: Rs.${balance}`, bold:true, size:14});
+  lines.push({text:`${balance>0?'Balance Amount (PENDING)':balance<0?(isActive?'Advance Balance':'Refund Due to Customer'):'Balance Amount'}: Rs.${Math.abs(balance)}`, bold:true, size:14});
 
   const stamp = todayStr().replace(/-/g,'');
   buildAndDownloadPdf(`receipt-${r.customerName.replace(/\s+/g,'_')}-${stamp}.pdf`, lines);
@@ -4225,7 +4253,7 @@ function shareReceiptWhatsApp(){
   if(fine) text += `Fine / Late Charge: ₹${fine}\n`;
   if(discount) text += `Discount: ₹${discount}\n`;
   text += `Paid Amount: ₹${paid}\n`;
-  text += `${balance>0?'⚠️ Balance Amount (PENDING)':'Balance Amount'}: ₹${balance}\n`;
+  text += `${balance>0?'⚠️ Balance Amount (PENDING)':balLbl(balance, isActive)}: ₹${Math.abs(balance)}\n`;
 
   const phone = (r.customerPhone||'').replace(/\D/g,'');
   const url = 'https://wa.me/' + waPhone(phone) + '?text=' + encodeURIComponent(text);
@@ -5048,7 +5076,9 @@ function applyBackupData(data){
   return true; });
   if(!okAll) return false;
   (data.rentals || []).forEach(r => bumpInvoiceCounterIfNeeded(r && r.invoiceNo));
-  alert('Restore complete!');
+  const nBad = [['bikes','bike'],['rentals','rental'],['expenses','expense'],['maintenance','maint']]
+    .reduce((s,[k,t]) => s + (data[k]||[]).filter(x => !x || typeof x !== 'object' || NUM_FIELDS[t].some(f => numBad(x[f]))).length, 0);
+  alert('Restore complete!' + (nBad ? `\n\n⚠️ இந்த file-இல் ${nBad} தவறான பதிவு உள்ளது. எண்ணாக இல்லாத தொகை ₹0 ஆக எடுத்துக்கொள்ளப்படும்.` : ''));
   render();
   return true;
 }
