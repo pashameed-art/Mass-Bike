@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
-<title>MASS BIKE V4.28.4</title>
+<title>MASS BIKE V4.28.5</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -742,7 +742,7 @@
   <!-- BACKUP -->
   <section id="tab-backup" class="hide">
     <div class="summary-card">
-      <div class="summary-row"><span>App Version</span><span class="amt">v4.28.4</span></div>
+      <div class="summary-row"><span>App Version</span><span class="amt">v4.28.5</span></div>
       <div class="summary-row"><span>Bikes</span><span class="amt" id="bkBikes">0</span></div>
       <div class="summary-row"><span>Rentals</span><span class="amt" id="bkRentals">0</span></div>
       <div class="summary-row"><span>Expenses</span><span class="amt" id="bkExpenses">0</span></div>
@@ -825,7 +825,7 @@
 <button class="fab" id="fabBtn" onclick="handleFabClick()">+</button>
 
 <footer>
-  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.28.4</div>
+  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.28.5</div>
   <div style="margin-top:3px;">Data stored locally on this device · No internet needed</div>
 </footer>
 
@@ -1195,6 +1195,7 @@
     <div class="field">
       <label>Total Amount (₹)</label>
       <input type="number" id="retAmount">
+      <div class="meta" id="retAmtNote" style="margin-top:6px"></div>
     </div>
     <div class="field" id="retChallanBox" style="background:#fff7e0;border:1px solid #e6c766;border-radius:10px;padding:10px">
       <label>🚨 RTO / Traffic Fine Check (Park+)</label>
@@ -1407,7 +1408,7 @@ const DG=(()=>{
 </script>
 <script>
 let __repSink; // report cards removed in V4.28.0; old calculations write here and are discarded
-const APP_VERSION = '4.28.4';
+const APP_VERSION = '4.28.5';
 const STORAGE_KEY = 'massBikeV4_bikes';
 const INVOICE_COUNTER_KEY = 'massBikeV4_invoiceCounter';
 const RENTAL_KEY = 'massBikeV4_rentals';
@@ -1906,7 +1907,7 @@ function render(){
     ? shownHistory.map(rentalCardHTML).join('')
     : (rentalFilter==='active' || rentalFilter==='long' ? '' : `<div class="empty"><span class="big">📋</span>No matching completed rentals</div>`);
 
-  // Reports / Dashboard கணக்கு: எல்லா returned rentals-உம். Rentals பக்க search / filter இதைப் பாதிக்கக் கூடாது (v4.28.4)
+  // Reports / Dashboard கணக்கு: எல்லா returned rentals-உம். Rentals பக்க search / filter இதைப் பாதிக்கக் கூடாது (v4.28.5)
   const history = rentals.filter(r=>r.status==='returned');
 
   // expenses
@@ -2939,6 +2940,7 @@ function saveSwap(){
   if(swapDate > todayStr()){ alert('Swap தேதி நாளைய / பிந்தைய தேதியாக இருக்கக்கூடாது!'); return; }
   if(bikeBusy(nb.id, r.id)) return;
   if(endKM && r.startKM && parseFloat(endKM) < parseFloat(r.startKM)){ alert(`பழைய வண்டியின் End KM (${endKM}), Start KM (${r.startKM})-ஐ விடக் குறைவாக இருக்கக்கூடாது!`); return; }
+  if(!rentOverlapOk(nb.id, swapDate, r.id)) return;
   if(rate <= 0){ alert('புதிய bike வாடகை (rate) கொடுக்கவும்'); return; }
   if(nb.ownership==='outside' && nb.ownerFrom && swapDate < nb.ownerFrom){ alert(`🤝 இந்த வெளி bike-ஐ Owner-இடம் ${formatDMY(nb.ownerFrom)} அன்றுதான் எடுத்தீர்கள். அதற்கு முந்தைய Swap தேதி போட முடியாது.`); return; }
   const oldLabel = `${r.bikeName}${ob&&ob.plate?' ('+ob.plate+')':''}`, newLabel = `${nb.name}${nb.plate?' ('+nb.plate+')':''}`;
@@ -3502,6 +3504,7 @@ function saveAddPayment(){
   if(amount <= 0){ alert('Please enter a valid payment amount'); return; }
   if(date > todayStr()){ alert('⛔ '+formatDMY(date)+' வருங்காலத் தேதி. Save செய்ய முடியாது.\n\nதேதியைச் சரி செய்யவும்.'); return; }
   const _rn = loadRentals().find(r=>r.id === rentalId);
+  if(_rn && _rn.startDate && date < _rn.startDate && !confirm(`⚠️ Payment தேதி (${formatDMY(date)}), Rent Date (${formatDMY(_rn.startDate)})-க்கு முன்னால் உள்ளது.\n\nமுன்பணமாக வாங்கியதா? தேதி சரியா?`)) return;
   if(_rn && _rn.status === 'active'){
     const _due = roundMoney(calcDays(_rn.startDate, todayStr()) * (_rn.rate||0) - totalPaidSoFar(_rn));
     if(amount > _due + 0.005 && !confirm(`இந்த payment (₹${amount}) இப்போதைய மீதித் தொகையை (₹${Math.max(_due,0)}) விட அதிகம்.\n\nThis payment is more than the current due (₹${Math.max(_due,0)}). Continue?`)) return;
@@ -3558,6 +3561,11 @@ function bikeBusy(bikeId, exceptRentalId){
   if(r){ alert(`⛔ ${r.bikeName} ஏற்கெனவே வாடகையில் உள்ளது!\n\n👤 ${r.customerName}\n📅 ${formatDMY(r.startDate)} முதல்\n\nமுதலில் அதை Return செய்யவும், அல்லது வேறு வண்டியைத் தேர்ந்தெடுக்கவும்.`); render(); return true; }
   return false;
 }
+/* அதே வண்டி அந்தத் தேதிக்குப் பிறகும் வேறு வாடகையில் வெளியே இருந்ததா (Return ஆன நாளில் மீண்டும் கொடுப்பது சரி) */
+function rentOverlapOk(bikeId, startDate, exceptId){
+  const o = loadRentals().filter(x=>x.bikeId===bikeId && x.id!==exceptId && x.status==='returned' && x.returnDate && x.returnDate > startDate).sort((a,b)=>String(b.returnDate).localeCompare(String(a.returnDate)))[0];
+  return !o || confirm(`⚠️ ${o.bikeName} ${formatDMY(o.startDate)} முதல் ${formatDMY(o.returnDate)} வரை ${o.customerName}-இடம் வாடகையில் இருந்தது.\n\nஇந்த Rent Date (${formatDMY(startDate)}) அதோடு மோதுகிறது. தேதி சரியா?\n\nOK = அப்படியே Save • Cancel = தேதியை மாற்று`);
+}
 function saveRentEntry(){
   const bikeId = parseInt(document.getElementById('rBike').value);
   const bikes = loadBikes();
@@ -3581,6 +3589,7 @@ function saveRentEntry(){
   if(advance < 0 || rate < 0){ alert('Advance / Rate எதிர்மறையாக இருக்கக்கூடாது / Advance and rate cannot be negative.'); return; }
   if(startDate > todayStr()){ alert('Rent Date நாளைய / பிந்தைய தேதியாக இருக்கக்கூடாது!\n\nRent date cannot be in the future.'); return; }
   if(bike.ownership==='outside' && bike.ownerFrom && startDate < bike.ownerFrom){ alert(`🤝 இந்த வெளி bike-ஐ Owner-இடம் ${formatDMY(bike.ownerFrom)} அன்றுதான் எடுத்தீர்கள். அதற்கு முந்தைய Rent Date போட முடியாது.`); return; }
+  if(!rentOverlapOk(bike.id, startDate)) return;
   const counterBefore = localStorage.getItem(INVOICE_COUNTER_KEY);
   const rentals = loadRentals();
   rentals.push({
@@ -3609,6 +3618,7 @@ function saveRentEntry(){
 function openReturnModal(rentalId){
   const rental = loadRentals().find(r=>r.id===rentalId);
   if(!rental) return;
+  retAmtManual = false;
   document.getElementById('returnRentalId').value = rental.id;
   document.getElementById('retBikeName').value = rental.bikeName;
   document.getElementById('retCustomer').value = rental.customerName;
@@ -3622,7 +3632,7 @@ function openReturnModal(rentalId){
   document.getElementById('retDiscount').oninput = ()=>updateReturnCalc(rental);
   document.getElementById('retReceived').oninput = ()=>updateReturnCalc(rental);
   document.getElementById('retFine').oninput = ()=>updateReturnCalc(rental);
-  document.getElementById('retAmount').oninput = ()=>updateReturnCalc(rental);
+  document.getElementById('retAmount').oninput = ()=>{ retAmtManual = document.getElementById('retAmount').value !== ''; updateReturnCalc(rental); };
   updateReturnCalc(rental);
   document.getElementById('returnModalOverlay').classList.remove('hide');
   retFineCheck(rental, true);
@@ -3647,14 +3657,19 @@ function retFineCheck(rental, auto){
   openEChallan(bike.id, 'parkplus', true);
   note.innerHTML = 'பைக் எண் <b>' + escapeHTML(bike.plate) + '</b> நகலெடுக்கப்பட்டது. Park+ பக்கத்தில் Paste செய்து Fine இருக்கிறதா என்று பார்க்கவும். இருந்தால் கீழே Fine பெட்டியில் உள்ளிடவும் (அல்லது Challans tab-ல் சேர்க்கவும்). OTP கேட்டால் அது RC-யில் பதிவான மொபைலுக்கு வரும்.';
 }
+/* true = தொகையை நீங்களே மாற்றியது; Discount / Received / Fine / தேதி மாற்றினாலும் அப்படியே இருக்கும் */
+let retAmtManual = false;
+function retAutoAmt(){ retAmtManual = false; const r = loadRentals().find(x=>x.id===parseInt(document.getElementById('returnRentalId').value)); if(r) updateReturnCalc(r); }
 function updateReturnCalc(rental){
   const returnDate = document.getElementById('rReturnDate').value || todayStr();
   const days = calcDays(rental.startDate, returnDate);
   document.getElementById('retDays').value = days + (days===1 ? ' day' : ' days');
-  // only auto-fill amount on first calc pass (when user hasn't typed a custom amount)
-  if(document.activeElement.id !== 'retAmount'){
-    document.getElementById('retAmount').value = days * (rental.rate || 0);
+  const autoAmt = roundMoney(days * (rental.rate || 0));
+  if(!retAmtManual && document.activeElement.id !== 'retAmount'){
+    document.getElementById('retAmount').value = autoAmt;
   }
+  const differs = retAmtManual && Math.abs((parseFloat(document.getElementById('retAmount').value) || 0) - autoAmt) > 0.004;
+  document.getElementById('retAmtNote').innerHTML = `${days} நாள் × ₹${rental.rate || 0} = ₹${autoAmt}` + (differs ? ' • <b>நீங்கள் மாற்றியது</b> <button type="button" class="btn btn-outline btn-sm" style="margin-top:6px" onclick="retAutoAmt()">↺ ₹'+autoAmt+' ஆக்கு</button>' : '');
   const totalAmount = parseFloat(document.getElementById('retAmount').value) || 0;
   const discount = parseFloat(document.getElementById('retDiscount').value) || 0;
   const received = parseFloat(document.getElementById('retReceived').value) || 0;
@@ -3678,6 +3693,7 @@ function saveReturnEntry(){
   const rentals = loadRentals();
   const rental = rentals.find(r=>r.id===rentalId);
   if(!rental) return;
+  if(rental.status !== 'active') { alert('⚠️ இந்த வாடகை ஏற்கெனவே Return செய்யப்பட்டுவிட்டது. எதுவும் மாற்றப்படவில்லை.\n\nதொகையை மாற்ற வேண்டுமென்றால், Return ஆன பட்டியலில் Edit செய்யவும்.'); closeReturnModal(); render(); return; }
 
   if(returnDate < rental.startDate){
     alert(`Return Date (${formatDMY(returnDate)}) Rent Date (${formatDMY(rental.startDate)})-க்கு முன்னால் இருக்கக்கூடாது!\n\nReturn date cannot be before rent date.`);
@@ -3971,6 +3987,7 @@ function saveEditActiveRental(){
   const rentals = loadRentals();
   const rental = rentals.find(r=>r.id===rentalId);
   if(!rental) return;
+  if(rental.status !== 'active') { alert('⚠️ இந்த வாடகை ஏற்கெனவே Return செய்யப்பட்டுவிட்டது. எதுவும் மாற்றப்படவில்லை.\n\nதொகையை மாற்ற வேண்டுமென்றால், Return ஆன பட்டியலில் Edit செய்யவும்.'); closeEditActiveModal(); render(); return; }
 
   const bikes = loadBikes();
   const newBike = bikes.find(b=>b.id===newBikeId);
@@ -3982,6 +3999,8 @@ function saveEditActiveRental(){
     alert(`🤝 இந்த வெளி bike-ஐ Owner-இடம் ${formatDMY(newBike.ownerFrom)} அன்றுதான் எடுத்தீர்கள். அதற்கு முந்தைய Rent Date போட முடியாது.`);
     return;
   }
+
+  if((bikeChanged || startDate !== rental.startDate) && !rentOverlapOk(newBikeId, startDate, rentalId)) return;
 
   // if the bike was changed: free up the old bike, mark the new one as rented
   let updatedBikes = bikes;
