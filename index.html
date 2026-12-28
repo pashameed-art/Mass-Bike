@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
-<title>MASS BIKE V4.28.5</title>
+<title>MASS BIKE V4.28.6</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -742,7 +742,7 @@
   <!-- BACKUP -->
   <section id="tab-backup" class="hide">
     <div class="summary-card">
-      <div class="summary-row"><span>App Version</span><span class="amt">v4.28.5</span></div>
+      <div class="summary-row"><span>App Version</span><span class="amt">v4.28.6</span></div>
       <div class="summary-row"><span>Bikes</span><span class="amt" id="bkBikes">0</span></div>
       <div class="summary-row"><span>Rentals</span><span class="amt" id="bkRentals">0</span></div>
       <div class="summary-row"><span>Expenses</span><span class="amt" id="bkExpenses">0</span></div>
@@ -825,7 +825,7 @@
 <button class="fab" id="fabBtn" onclick="handleFabClick()">+</button>
 
 <footer>
-  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.28.5</div>
+  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.28.6</div>
   <div style="margin-top:3px;">Data stored locally on this device · No internet needed</div>
 </footer>
 
@@ -1408,7 +1408,7 @@ const DG=(()=>{
 </script>
 <script>
 let __repSink; // report cards removed in V4.28.0; old calculations write here and are discarded
-const APP_VERSION = '4.28.5';
+const APP_VERSION = '4.28.6';
 const STORAGE_KEY = 'massBikeV4_bikes';
 const INVOICE_COUNTER_KEY = 'massBikeV4_invoiceCounter';
 const RENTAL_KEY = 'massBikeV4_rentals';
@@ -1907,7 +1907,7 @@ function render(){
     ? shownHistory.map(rentalCardHTML).join('')
     : (rentalFilter==='active' || rentalFilter==='long' ? '' : `<div class="empty"><span class="big">📋</span>No matching completed rentals</div>`);
 
-  // Reports / Dashboard கணக்கு: எல்லா returned rentals-உம். Rentals பக்க search / filter இதைப் பாதிக்கக் கூடாது (v4.28.5)
+  // Reports / Dashboard கணக்கு: எல்லா returned rentals-உம். Rentals பக்க search / filter இதைப் பாதிக்கக் கூடாது (v4.28.6)
   const history = rentals.filter(r=>r.status==='returned');
 
   // expenses
@@ -2106,13 +2106,10 @@ function render(){
   const net = roundMoney(totalIncome - totalExpAll - ownerCostRep);
   const soldRep = reportFilter.type==='all' ? soldBikesIn('','') : soldBikesIn(reportFilter.from, reportFilter.to);
   const saleRep = saleTotal(soldRep);
-  const filteredCashCollected = roundMoney(filteredHistory.reduce((s,r)=>{
-    const paid = totalPaidSoFar(r);
-    const received = r.received || 0;
-    return s + paid + received;
-  },0) + allRentalsForCash.filter(r=>r.status==='active' && reportFilter.type!=='all').reduce((s,r)=>{
-    const payments = (r.payments||[]).filter(p=>inRange(p.date)).reduce((x,p)=>x+(p.amount||0),0);
-    return s + (inRange(r.startDate) ? (r.advance||0) : 0) + payments;
+  // பணம் வந்த தேதிப்படி: Advance = வாங்கிய நாள், Payment = அதன் தேதி, Received = Return தேதி
+  const filteredCashCollected = reportFilter.type==='all' ? cashCollected : roundMoney(allRentalsForCash.reduce((s,r)=>{
+    const payments = (r.payments||[]).filter(p=>inRange(p.date||r.startDate)).reduce((x,p)=>x+(p.amount||0),0);
+    return s + (inRange(r.advanceDate||r.startDate) ? (r.advance||0) : 0) + payments + (r.status==='returned' && inRange(r.returnDate) ? (r.received||0) : 0);
   },0));
   const filteredActiveDue = roundMoney(allRentalsForCash.filter(r=>r.status==='active').reduce((s,r)=>{
     if(reportFilter.type!=='all' && !inRange(r.startDate)) return s;
@@ -2853,7 +2850,7 @@ function splitExcess(r, excess, note){
   for(let i=oldPayments.length-1; i>=0 && excess>0.004; i--){
     const take = Math.min(excess, oldPayments[i].amount||0);
     if(take<=0) continue;
-    movedPayments.unshift({id: Date.now()+i+1, amount: roundMoney(take), date: oldPayments[i].date, note});
+    movedPayments.unshift({id: Date.now()+i+1, amount: roundMoney(take), date: oldPayments[i].date||r.startDate, note});
     oldPayments[i].amount = roundMoney((oldPayments[i].amount||0) - take);
     excess = roundMoney(excess - take);
   }
@@ -2914,7 +2911,7 @@ function saveTransfer(){
     const closed = {...oldR, status:'returned', returnDate:date, endKM:km, totalAmount:c.total, fine:0, discount:0, received, balance:roundMoney(c.total-totalPaidSoFar(oldR)-received),
       note:[r.note, `👤 ${stamp}: ${name}-க்கு மாற்றப்பட்டது${refund ? ` (₹${c.excess} திருப்பிக் கொடுத்தது)` : ''}`].filter(Boolean).join(' · ')};
     const fresh = {id:Date.now(), invoiceNo:getNextInvoiceNo(), bikeId:r.bikeId, bikeName:r.bikeName, customerName:name, customerPhone:phone,
-      startDate:date, startKM:km, rate, advance: excessTo==='move' ? sp.newAdvance : 0, payments: excessTo==='move' ? sp.movedPayments : [],
+      startDate:date, startKM:km, rate, advance: excessTo==='move' ? sp.newAdvance : 0, ...(excessTo==='move' && sp.newAdvance ? {advanceDate:r.advanceDate||r.startDate} : {}), payments: excessTo==='move' ? sp.movedPayments : [],
       status:'active', transferredFrom:r.id, note:`👤 ${stamp}: ${oldName}-இடமிருந்து மாற்றம்`};
     updated = rentals.map(x=>x.id===r.id ? closed : x).concat([fresh]);
   }
@@ -2963,7 +2960,7 @@ function saveSwap(){
     const fresh = {
       id: Date.now(), invoiceNo: getNextInvoiceNo(), bikeId: nb.id, bikeName: nb.name,
       customerName: r.customerName, customerPhone: r.customerPhone,
-      startDate: swapDate, startKM, rate, advance: newAdvance, payments: movedPayments,
+      startDate: swapDate, startKM, rate, advance: newAdvance, ...(newAdvance ? {advanceDate:r.advanceDate||r.startDate} : {}), payments: movedPayments,
       status: 'active', swappedFrom: r.id, note: `🔄 ${stamp}: ${oldLabel}-இலிருந்து மாற்றம்`
     };
     updatedRentals = rentals.map(x=>x.id===id ? closed : x).concat([fresh]);
