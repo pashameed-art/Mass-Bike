@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
-<title>MASS BIKE V4.28.6</title>
+<title>MASS BIKE V4.28.7</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -567,6 +567,7 @@
       <div class="summary-row"><span>Maintenance Records</span><span class="amt" id="dashBkMaint">0</span></div>
     </div>
 
+    <div id="refundSection"></div>
     <div class="section-title">👥 Customer-wise Outstanding</div>
     <div id="dashCustOutstanding"></div>
     <button class="btn btn-outline btn-block" id="dashOutToggleBtn" style="margin-bottom:12px;display:none;" onclick="toggleDashOut()">📂 Open Outstanding List</button>
@@ -742,7 +743,7 @@
   <!-- BACKUP -->
   <section id="tab-backup" class="hide">
     <div class="summary-card">
-      <div class="summary-row"><span>App Version</span><span class="amt">v4.28.6</span></div>
+      <div class="summary-row"><span>App Version</span><span class="amt">v4.28.7</span></div>
       <div class="summary-row"><span>Bikes</span><span class="amt" id="bkBikes">0</span></div>
       <div class="summary-row"><span>Rentals</span><span class="amt" id="bkRentals">0</span></div>
       <div class="summary-row"><span>Expenses</span><span class="amt" id="bkExpenses">0</span></div>
@@ -825,7 +826,7 @@
 <button class="fab" id="fabBtn" onclick="handleFabClick()">+</button>
 
 <footer>
-  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.28.6</div>
+  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.28.7</div>
   <div style="margin-top:3px;">Data stored locally on this device · No internet needed</div>
 </footer>
 
@@ -1408,7 +1409,7 @@ const DG=(()=>{
 </script>
 <script>
 let __repSink; // report cards removed in V4.28.0; old calculations write here and are discarded
-const APP_VERSION = '4.28.6';
+const APP_VERSION = '4.28.7';
 const STORAGE_KEY = 'massBikeV4_bikes';
 const INVOICE_COUNTER_KEY = 'massBikeV4_invoiceCounter';
 const RENTAL_KEY = 'massBikeV4_rentals';
@@ -1815,7 +1816,13 @@ function roundMoney(n){
   return Math.round((n + Number.EPSILON) * 100) / 100;
 }
 
+// App மூடாமல் நாள் மாறினால் Today / This Month தேதியும் மாற வேண்டும்
+function reportRange(type){
+  const t = todayStr();
+  return {type, from: type==='month' ? t.slice(0,8)+'01' : t, to: t};
+}
 function render(){
+  if(reportFilter.type==='today' || reportFilter.type==='month') reportFilter = reportRange(reportFilter.type);
   bikes = loadBikes();
   try{ renderJafer(); }catch(e){ console.error(e); }
 
@@ -1907,7 +1914,7 @@ function render(){
     ? shownHistory.map(rentalCardHTML).join('')
     : (rentalFilter==='active' || rentalFilter==='long' ? '' : `<div class="empty"><span class="big">📋</span>No matching completed rentals</div>`);
 
-  // Reports / Dashboard கணக்கு: எல்லா returned rentals-உம். Rentals பக்க search / filter இதைப் பாதிக்கக் கூடாது (v4.28.6)
+  // Reports / Dashboard கணக்கு: எல்லா returned rentals-உம். Rentals பக்க search / filter இதைப் பாதிக்கக் கூடாது (v4.28.7)
   const history = rentals.filter(r=>r.status==='returned');
 
   // expenses
@@ -2018,6 +2025,23 @@ function render(){
 
   // returned bikes with pending balance (customer took the bike back but hasn't fully paid)
   const returnedPending = history.filter(r => (r.balance||0) > 0).sort((a,b)=> b.balance - a.balance);
+  const refundList = history.filter(r => (r.balance||0) < -0.004).sort((a,b)=> a.balance - b.balance);
+  const refundHTML = refundList.length
+    ? `<div class="alert-card">
+        <div class="alert-head">↩️ Customer-க்குத் திருப்பித் தர வேண்டியது (${refundList.length}) — ₹${roundMoney(refundList.reduce((s,r)=>s-r.balance,0))}</div>
+        ${refundList.map(r=>{
+          const bike = bikes.find(b=>b.id===r.bikeId);
+          return `<div class="summary-row" style="border-bottom:1px solid #EFC3B7;align-items:center;">
+            <span>${escapeHTML(r.customerName)} · ${escapeHTML(bike?bike.plate:r.bikeName)}<br>
+              <span style="font-size:11px;color:#8a8272;font-weight:400;">Returned: ${formatDMY(r.returnDate)}</span><br>
+              <span class="amt" style="color:var(--rust);font-size:13px;">₹${roundMoney(-r.balance)}</span>
+            </span>
+            <button class="btn btn-primary btn-sm" onclick="refundGiven(${r.id})">↩️ கொடுத்துவிட்டேன்</button>
+          </div>`;
+        }).join('')}
+      </div>`
+    : '';
+  document.getElementById('refundSection').innerHTML = refundHTML;
   document.getElementById('returnedPendingSection').innerHTML = returnedPending.length
     ? `<div class="alert-card">
         <div class="alert-head">💰 Pending Payments — Returned Bikes (${returnedPending.length})</div>
@@ -2501,6 +2525,7 @@ function rentalCardHTML(r){
             ? ' · ₹'+r.rate+'/day' + (paymentsTotal ? ' · Paid so far ₹'+paymentsTotal : '')
             : ' · Total ₹'+r.totalAmount + (r.fine ? ' · Fine ₹'+r.fine : '') + (r.discount ? ' · Discount ₹'+r.discount : '') + ' · Paid ₹'+paymentsTotal + (r.received ? ' · Received ₹'+r.received : '') + ' · Balance ₹'+(r.balance!=null?r.balance:r.totalAmount)}
           ${isActive ? `<span class="due-tag ${isLongPending?'due-over':'due-ok'}">⏱ Running: ${runningLabel}</span>` : ''}
+          ${!isActive && (r.balance||0) < -0.004 ? `<br><b style="color:var(--rust);">↩️ திருப்பித் தர வேண்டியது ₹${roundMoney(-r.balance)}</b>` : ''}
           ${!isActive ? `<br>மொத்த வாடகை${r.fine||r.discount ? ' (Fine / Discount கணக்கிட்டு)' : ''}: ₹${profit}${kmTravelled!=null ? ' · KM Travelled: '+kmTravelled : ''}` : ''}
           ${r.note ? `<br>📝 ${escapeHTML(r.note)}` : ''}
         </div>
@@ -2516,13 +2541,24 @@ function rentalCardHTML(r){
            <button class="btn btn-outline btn-sm" onclick="sendWhatsAppReminder(${r.id})">📲 Remind</button>
            <button class="btn btn-outline btn-sm" onclick="callCustomer(${r.id})">📞 Call</button>`
         : `<button class="btn btn-outline btn-sm" onclick="editReturnedRental(${r.id})">✏️ Edit</button>${(r.balance||0) > 0 ? `
-           <button class="btn btn-primary btn-sm" onclick="openAddPaymentModal(${r.id})">💰 Payment</button>` : ''}`}
+           <button class="btn btn-primary btn-sm" onclick="openAddPaymentModal(${r.id})">💰 Payment</button>` : ''}${(r.balance||0) < -0.004 ? `
+           <button class="btn btn-primary btn-sm" onclick="refundGiven(${r.id})">↩️ கொடுத்துவிட்டேன்</button>` : ''}`}
       <button class="btn btn-outline btn-sm" onclick="openReceipt(${r.id})">🧾 Receipt</button>
       <button class="btn btn-danger btn-sm" onclick="deleteRental(${r.id})">🗑️ Delete</button>
     </div>
   </div>`;
 }
 
+// அதிகமாக வாங்கிய பணத்தைத் திருப்பிக் கொடுத்தது: கழித்தல் payment ஆகப் பதிவு (Cash Collected-உம் குறையும்)
+function refundGiven(id){
+  const r = loadRentals().find(x=>x.id===id);
+  if(!r || r.status!=='returned' || !((r.balance||0) < -0.004)) return;
+  const amt = roundMoney(-r.balance);
+  if(!confirm(`${r.customerName}-க்கு ₹${amt} திருப்பிக் கொடுத்துவிட்டீர்களா?\n\nஇன்றைய தேதியில் பதிவாகும்.`)) return;
+  const updated = loadRentals().map(x=>x.id===id ? {...x, balance:0, payments:[...(x.payments||[]), {id:Date.now(), amount:-amt, date:todayStr(), note:'திருப்பிக் கொடுத்தது'}]} : x);
+  if(saveRentals(updated) === false) return;
+  render();
+}
 function deleteRental(id){
   const rentals = loadRentals();
   const r = rentals.find(x=>x.id===id);
