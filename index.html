@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
-<title>MASS BIKE V4.28.9</title>
+<title>MASS BIKE V4.29.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -743,7 +743,7 @@
   <!-- BACKUP -->
   <section id="tab-backup" class="hide">
     <div class="summary-card">
-      <div class="summary-row"><span>App Version</span><span class="amt">v4.28.9</span></div>
+      <div class="summary-row"><span>App Version</span><span class="amt">v4.29.0</span></div>
       <div class="summary-row"><span>Bikes</span><span class="amt" id="bkBikes">0</span></div>
       <div class="summary-row"><span>Rentals</span><span class="amt" id="bkRentals">0</span></div>
       <div class="summary-row"><span>Expenses</span><span class="amt" id="bkExpenses">0</span></div>
@@ -826,7 +826,7 @@
 <button class="fab" id="fabBtn" onclick="handleFabClick()">+</button>
 
 <footer>
-  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.28.9</div>
+  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.29.0</div>
   <div style="margin-top:3px;">Data stored locally on this device · No internet needed</div>
 </footer>
 
@@ -1409,7 +1409,7 @@ const DG=(()=>{
 </script>
 <script>
 let __repSink; // report cards removed in V4.28.0; old calculations write here and are discarded
-const APP_VERSION = '4.28.9';
+const APP_VERSION = '4.29.0';
 const STORAGE_KEY = 'massBikeV4_bikes';
 const INVOICE_COUNTER_KEY = 'massBikeV4_invoiceCounter';
 const RENTAL_KEY = 'massBikeV4_rentals';
@@ -1936,7 +1936,7 @@ function render(){
     ? shownHistory.map(rentalCardHTML).join('')
     : (rentalFilter==='active' || rentalFilter==='long' ? '' : `<div class="empty"><span class="big">📋</span>No matching completed rentals</div>`);
 
-  // Reports / Dashboard கணக்கு: எல்லா returned rentals-உம். Rentals பக்க search / filter இதைப் பாதிக்கக் கூடாது (v4.28.9)
+  // Reports / Dashboard கணக்கு: எல்லா returned rentals-உம். Rentals பக்க search / filter இதைப் பாதிக்கக் கூடாது (v4.29.0)
   const history = rentals.filter(r=>r.status==='returned');
 
   // expenses
@@ -1996,7 +1996,9 @@ function render(){
 
   // net profit = booked rental revenue from completed rentals minus all expenses.
   // Active-rental advances/payments are cash received, not profit by themselves.
-  const allTimeNet = roundMoney(allTimeIncome - allTimeExpAll);
+  // வெளி bike Owner வாடகையும் கழியும்: Reports-இல் உள்ள அதே Net Profit
+  const allTimeOwner = roundMoney(loadBikes().reduce((s,b)=>s+ownerCost(b,'',''),0));
+  const allTimeNet = roundMoney(allTimeIncome - allTimeExpAll - allTimeOwner);
 
   // dashboard profit stat (always all-time, unaffected by report filter)
   const dashProfitEl = document.getElementById('dashProfit');
@@ -2118,7 +2120,7 @@ function render(){
   auditPending = roundMoney(auditPending);
   auditOutstanding = roundMoney(auditOutstanding);
   const auditExpenses = roundMoney(loadExpenses().reduce((s,e)=>s+(e.amount||0),0) + loadMaintList().reduce((s,m)=>s+(m.cost||0),0));
-  const auditProfit = roundMoney(auditGross - auditExpenses);
+  const auditProfit = roundMoney(auditGross - auditExpenses - allTimeOwner);
   const auditDashboardMatch = [
     ['Gross Revenue', auditGross, allTimeIncome],
     ['Cash Collected', auditCash, cashCollected],
@@ -2290,7 +2292,7 @@ function render(){
     : `<div class="empty"><span class="big">💸</span>No expenses in this period</div>`;
 
   const dashboardSnapshot={income:allTimeIncome,expenses:allTimeExpAll,net:allTimeNet,cash:cashCollected,pending:pendingReceivable,outstanding:outstandingAmount};
-  const reconRows=[['Gross Revenue',dashboardSnapshot.income,roundMoney(history.reduce((s,r)=>s+netRentalIncome(r),0))],['Expenses',dashboardSnapshot.expenses,roundMoney(loadExpenses().reduce((s,e)=>s+(e.amount||0),0)+loadMaintList().reduce((s,m)=>s+(m.cost||0),0))],['Net Profit',dashboardSnapshot.net,roundMoney(dashboardSnapshot.income-dashboardSnapshot.expenses)]];
+  const reconRows=[['Gross Revenue',dashboardSnapshot.income,roundMoney(history.reduce((s,r)=>s+netRentalIncome(r),0))],['Expenses',dashboardSnapshot.expenses,roundMoney(loadExpenses().reduce((s,e)=>s+(e.amount||0),0)+loadMaintList().reduce((s,m)=>s+(m.cost||0),0))],['Net Profit',dashboardSnapshot.net,roundMoney(dashboardSnapshot.income-dashboardSnapshot.expenses-allTimeOwner)]];
   const reconOK=reconRows.every(x=>Math.abs(x[1]-x[2])<=0.01);
   __repSink=`<div class="summary-card" style="border:1px solid ${reconOK?'rgba(21,120,83,.35)':'var(--rust)'};">`+
     `<div class="summary-row"><span style="font-weight:800;color:${reconOK?'var(--green)':'var(--rust)'};">${reconOK?'✅ Reconciliation Passed':'⚠️ Reconciliation Issue'}</span><span style="font-size:12px;">All Time</span></div>`+
@@ -4831,6 +4833,29 @@ function fineStage(r, checks){
   if(age >= FINE_RECHECK_DAYS && !mine.some(c=>dayDiff(r.returnDate, c.date) >= FINE_RECHECK_DAYS)) return 'second';
   return '';
 }
+// 45 நாள் தாண்டியும் ஒருமுறைகூடப் பார்க்காதவை: சத்தமில்லாமல் மறையாமல் தனியாகக் காட்டு
+const FINE_OLD_KEY = 'massBikeV4_fineOldSkip';   // இந்த Return தேதி வரை "வேண்டாம்" என்று முடித்தது
+let fineOldOpen = false;
+function fineOldList(){
+  const seen = new Set(loadFineChecks().map(c=>c.rentalId));
+  let upto = ''; try{ upto = localStorage.getItem(FINE_OLD_KEY) || ''; }catch(e){}
+  return loadRentals().filter(r => r.status==='returned' && r.returnDate && r.returnDate > upto && !seen.has(r.id) && dayDiff(r.returnDate, todayStr()) > FINE_WINDOW_DAYS)
+    .sort((a,b)=>(b.returnDate||'').localeCompare(a.returnDate||''));
+}
+function fineOldSkip(){
+  const l = fineOldList(); if(!l.length) return;
+  if(!confirm(`${l.length} பழைய rental-க்கு fine பார்க்க வேண்டாம் என்று பட்டியலிலிருந்து எடுக்கவா?\n\nRental பதிவுகள் அப்படியே இருக்கும்.`)) return;
+  try{ localStorage.setItem(FINE_OLD_KEY, l[0].returnDate); }catch(e){ alert('Save ஆகவில்லை.'); return; }
+  render();
+}
+function fineOldHTML(){
+  const l = fineOldList(); if(!l.length) return '';
+  return `<div class="alert-card">
+      <div class="alert-head">⏳ ${FINE_WINDOW_DAYS} நாள் தாண்டியும் fine பார்க்காதவை (${l.length})</div>
+      <div style="display:flex;gap:8px;margin:6px 0;"><button class="btn btn-outline btn-sm" style="flex:1;" onclick="fineOldOpen=!fineOldOpen;renderFineChecks()">${fineOldOpen?'📁 Close':'📂 Open'}</button><button class="btn btn-outline btn-sm" style="flex:1;" onclick="fineOldSkip()">எல்லாம் வேண்டாம்</button></div>
+      ${fineOldOpen ? l.map(r=>`<div class="summary-row" style="border-bottom:1px solid #EFC3B7;align-items:center;"><span>${escapeHTML(fineBikeLabel(r.bikeName, finePlate(r)))} · ${escapeHTML(r.customerName||'')}<br><span style="font-size:11px;color:#8a8272;font-weight:400;">Return: ${formatDMY(r.returnDate)} · ${dayDiff(r.returnDate, todayStr())} நாள் ஆச்சு</span></span><button class="btn btn-primary btn-sm" onclick="openFineCheck(${r.id})">🔎 பார்</button></div>`).join('') : ''}
+    </div>`;
+}
 function fineDueList(){
   const checks = loadFineChecks();
   return loadRentals().map(r=>({r, stage:fineStage(r,checks)})).filter(x=>x.stage)
@@ -4930,6 +4955,7 @@ function renderFineChecks(){
       ${row('பார்க்க வேண்டியது', due.length)}${row('பார்த்தது', checks.length)}${row('✅ Fine இல்லை', checks.length-fines.length)}${row('🚨 Fine இருந்தது', fines.length)}
     </div>
     ${due.length ? `<div class="alert-card">${due.map(dueRow).join('')}</div>` : ''}
+    ${fineOldHTML()}
     ${checks.length ? `<div style="display:flex;gap:8px;margin-bottom:12px;"><button class="btn btn-outline btn-sm" style="flex:1;" onclick="toggleFineReport()">${fineReportOpen?'📁 Close':'📂 Open'} Report (${checks.length})</button><button class="btn btn-outline btn-sm" style="flex:1;" onclick="shareFineReport()">📲 WhatsApp</button></div>` : ''}
     ${fineReportOpen ? checks.map(c=>`<div class="bike-card"><div class="bike-left"><div class="bike-info"><div class="name">${escapeHTML(fineBikeLabel(c.bikeName, fineCheckPlate(c)))} · ${escapeHTML(c.customerName)}</div><div class="meta">${formatDMY(c.startDate)} → ${formatDMY(c.returnDate)}<br>பார்த்த தேதி: ${formatDMY(c.date)}<br><b>${escapeHTML(fineResultText(c))}</b></div></div></div><div class="bike-actions"><button class="btn btn-outline btn-sm" onclick="deleteFineCheck(${c.id})">🗑️</button></div></div>`).join('') : ''}`;
 }
