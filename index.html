@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
-<title>MASS BIKE V4.29.3</title>
+<title>MASS BIKE V4.29.4</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -488,7 +488,7 @@
 <body>
 
 <header>
-  <span class="hdr-ver" id="hdrVer">V4.29.3</span>
+  <span class="hdr-ver" id="hdrVer">V4.29.4</span>
   <div class="eyebrow">BIKE RENTAL MANAGEMENT</div>
   <div class="brand"><span class="badge">MB</span> MASS BIKE</div>
   <div class="subtitle">Kadayanallur · Tamil Nadu</div>
@@ -745,7 +745,7 @@
   <!-- BACKUP -->
   <section id="tab-backup" class="hide">
     <div class="summary-card">
-      <div class="summary-row"><span>App Version</span><span class="amt">v4.29.3</span></div>
+      <div class="summary-row"><span>App Version</span><span class="amt">v4.29.4</span></div>
       <div class="summary-row"><span>Bikes</span><span class="amt" id="bkBikes">0</span></div>
       <div class="summary-row"><span>Rentals</span><span class="amt" id="bkRentals">0</span></div>
       <div class="summary-row"><span>Expenses</span><span class="amt" id="bkExpenses">0</span></div>
@@ -828,7 +828,7 @@
 <button class="fab" id="fabBtn" onclick="handleFabClick()">+</button>
 
 <footer>
-  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.29.3</div>
+  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.29.4</div>
   <div style="margin-top:3px;">Data stored locally on this device · No internet needed</div>
 </footer>
 
@@ -1411,7 +1411,7 @@ const DG=(()=>{
 </script>
 <script>
 let __repSink; // report cards removed in V4.28.0; old calculations write here and are discarded
-const APP_VERSION = '4.29.3';
+const APP_VERSION = '4.29.4';
 document.getElementById('hdrVer').textContent = 'V' + APP_VERSION;
 const STORAGE_KEY = 'massBikeV4_bikes';
 const INVOICE_COUNTER_KEY = 'massBikeV4_invoiceCounter';
@@ -1939,7 +1939,7 @@ function render(){
     ? shownHistory.map(rentalCardHTML).join('')
     : (rentalFilter==='active' || rentalFilter==='long' ? '' : `<div class="empty"><span class="big">📋</span>No matching completed rentals</div>`);
 
-  // Reports / Dashboard கணக்கு: எல்லா returned rentals-உம். Rentals பக்க search / filter இதைப் பாதிக்கக் கூடாது (v4.29.3)
+  // Reports / Dashboard கணக்கு: எல்லா returned rentals-உம். Rentals பக்க search / filter இதைப் பாதிக்கக் கூடாது (v4.29.4)
   const history = rentals.filter(r=>r.status==='returned');
 
   // expenses
@@ -2168,12 +2168,12 @@ function render(){
     return s + Math.max(0, days*(r.rate||0)-totalPaidSoFar(r));
   },0));
   const filteredReturnedOutstanding = roundMoney(filteredHistory.reduce((s,r)=>s+Math.max(0,r.balance||0),0));
-  const refundRep = refundDue();
+  const refundRep = refundDue(), outRep = outstandingDue();
   document.getElementById('repFinancialSummary').innerHTML = `<div class="summary-card">
     <div class="summary-row"><span>Gross Revenue</span><span class="amt amt-pos">₹${totalIncome}</span></div>
     <div class="summary-row"><span>Cash Collected</span><span class="amt amt-pos">₹${filteredCashCollected}</span></div>
     <div class="summary-row"><span>Active Pending Rent</span><span class="amt" style="color:var(--rust);">₹${filteredActiveDue}</span></div>
-    <div class="summary-row"><span>Returned Outstanding</span><span class="amt" style="color:var(--rust);">₹${filteredReturnedOutstanding}</span></div>
+    <div class="summary-row"><span>Returned Outstanding${outRep.total !== filteredReturnedOutstanding ? `<br><span style="font-size:11px;opacity:.75;">எல்லாத் தேதியும், இன்று வரை: ₹${outRep.total}</span>` : ''}</span><span class="amt" style="color:var(--rust);">₹${filteredReturnedOutstanding}</span></div>
     ${refundRep.list.length ? `<div class="summary-row" style="align-items:flex-start;"><span>↩️ Customer-க்குத் திருப்பித் தர வேண்டியது (${refundRep.list.length})<br><span style="font-size:11px;opacity:.75;">எல்லாத் தேதியும், இன்று வரை${refundRep.list.map(x=>`<br>${escapeHTML(x.name)}${x.bike ? ' · '+escapeHTML(x.bike) : ''}: ₹${x.amt}`).join('')}</span></span><span class="amt" style="color:var(--rust);">₹${refundRep.total}</span></div>` : ''}
     <div class="summary-row"><span>Expenses</span><span class="amt amt-neg">₹${totalExpAll}</span></div>
     ${ownerCostRep ? `<div class="summary-row"><span>🤝 Owner வாடகை (வெளி Bike)</span><span class="amt amt-neg">₹${ownerCostRep}</span></div>` : ''}
@@ -4290,10 +4290,13 @@ function getFilteredReturnedRentals(){
 }
 
 // Customer-க்குத் திருப்பித் தர வேண்டியது: தேதி filter எதுவானாலும் இன்றைய நிலவரம் (Dashboard, Reports, PDF, WhatsApp, CSV எல்லாம் இதே எண்)
-function refundDue(){
+function refundDue(){ return returnedBal(-1); }
+// Customer நமக்குத் தர வேண்டியது (Return ஆன rental-களின் பாக்கி), இன்று வரை
+function outstandingDue(){ return returnedBal(1); }
+function returnedBal(sign){
   const bk = loadBikes();
-  const list = loadRentals().filter(r=>r.status==='returned' && (r.balance||0) < -0.004).sort((a,b)=>a.balance-b.balance)
-    .map(r=>{ const b = bk.find(x=>x.id===r.bikeId); return {name:r.customerName||'-', bike:(b && b.plate) || r.bikePlate || r.bikeName || '', date:r.returnDate||'', amt:roundMoney(-r.balance)}; });
+  const list = loadRentals().filter(r=>r.status==='returned' && (r.balance||0)*sign > 0.004).sort((a,b)=>(b.balance-a.balance)*sign)
+    .map(r=>{ const b = bk.find(x=>x.id===r.bikeId); return {name:r.customerName||'-', bike:(b && b.plate) || r.bikePlate || r.bikeName || '', date:r.returnDate||'', amt:roundMoney(r.balance*sign)}; });
   return {list, total:roundMoney(list.reduce((s,x)=>s+x.amt,0))};
 }
 function downloadReportPDF(){
@@ -4315,7 +4318,11 @@ function downloadReportPDF(){
     ...(sale!=='₹0' ? [{text:`Bike விற்ற பணம்: ${sale.replace('₹','Rs.')}`, size:12}, {text:`மொத்தம் (லாபம் + Bike விற்றது): ${grand.replace('₹','Rs.')}`, size:12, bold:true, gap:26}] : []),
   ];
 
-  const refund = refundDue();
+  const out = outstandingDue(), refund = refundDue();
+  if(out.list.length){
+    lines.push({text:`Due from Customers (Customer தர வேண்டியது): Rs.${out.total}`, bold:true, size:12, gap:18});
+    out.list.forEach((x,i)=>lines.push({text:`   ${x.name}${x.bike ? ' ('+x.bike+')' : ''}: Rs.${x.amt}`, size:11, ...(i===out.list.length-1 ? {gap:26} : {})}));
+  }
   if(refund.list.length){
     lines.push({text:`Refund Due to Customers (திருப்பித் தர வேண்டியது): Rs.${refund.total}`, bold:true, size:12, gap:18});
     refund.list.forEach((x,i)=>lines.push({text:`   ${x.name}${x.bike ? ' ('+x.bike+')' : ''}: Rs.${x.amt}`, size:11, ...(i===refund.list.length-1 ? {gap:26} : {})}));
@@ -4356,7 +4363,11 @@ function shareReportWhatsApp(){
   text += `Net Profit/Loss: ${net}\n`;
   if(sale!=='₹0') text += `Bike விற்ற பணம்: ${sale}\nமொத்தம்: ${grand}\n`;
 
-  const refund = refundDue();
+  const out = outstandingDue(), refund = refundDue();
+  if(out.list.length){
+    text += `\n*💰 Customer தர வேண்டியது (Returned): ₹${out.total}*\n`;
+    out.list.forEach(x=>{ text += `${x.name}${x.bike ? ' ('+x.bike+')' : ''}: ₹${x.amt}\n`; });
+  }
   if(refund.list.length){
     text += `\n*↩️ Customer-க்குத் திருப்பித் தர வேண்டியது: ₹${refund.total}*\n`;
     refund.list.forEach(x=>{ text += `${x.name}${x.bike ? ' ('+x.bike+')' : ''}: ₹${x.amt}\n`; });
@@ -4394,7 +4405,11 @@ function downloadReportCSV(){
     ['Net Profit/Loss', totalMoneyText(document.getElementById('repNet').textContent)],
     ...(sale!=='₹0' ? [['Bike Sale', totalMoneyText(sale)], ['Total (Profit + Bike Sale)', totalMoneyText(grand)]] : [])
   ];
-  const refund = refundDue();
+  const out = outstandingDue(), refund = refundDue();
+  if(out.list.length){
+    rows.push(['Due from Customers (Customer தர வேண்டியது)', out.total]);
+    out.list.forEach(x=>rows.push([`   ${x.name}${x.bike ? ' ('+x.bike+')' : ''}`, x.amt]));
+  }
   if(refund.list.length){
     rows.push(['Refund Due to Customers (திருப்பித் தர வேண்டியது)', refund.total]);
     refund.list.forEach(x=>rows.push([`   ${x.name}${x.bike ? ' ('+x.bike+')' : ''}`, x.amt]));
