@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
-<title>MASS BIKE V4.29.4</title>
+<title>MASS BIKE V4.29.5</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -488,7 +488,7 @@
 <body>
 
 <header>
-  <span class="hdr-ver" id="hdrVer">V4.29.4</span>
+  <span class="hdr-ver" id="hdrVer">V4.29.5</span>
   <div class="eyebrow">BIKE RENTAL MANAGEMENT</div>
   <div class="brand"><span class="badge">MB</span> MASS BIKE</div>
   <div class="subtitle">Kadayanallur · Tamil Nadu</div>
@@ -745,7 +745,7 @@
   <!-- BACKUP -->
   <section id="tab-backup" class="hide">
     <div class="summary-card">
-      <div class="summary-row"><span>App Version</span><span class="amt">v4.29.4</span></div>
+      <div class="summary-row"><span>App Version</span><span class="amt">v4.29.5</span></div>
       <div class="summary-row"><span>Bikes</span><span class="amt" id="bkBikes">0</span></div>
       <div class="summary-row"><span>Rentals</span><span class="amt" id="bkRentals">0</span></div>
       <div class="summary-row"><span>Expenses</span><span class="amt" id="bkExpenses">0</span></div>
@@ -828,7 +828,7 @@
 <button class="fab" id="fabBtn" onclick="handleFabClick()">+</button>
 
 <footer>
-  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.29.4</div>
+  <div style="font-weight:700;color:var(--teal);font-size:12.5px;letter-spacing:0.3px;">MASS BIKE V4.29.5</div>
   <div style="margin-top:3px;">Data stored locally on this device · No internet needed</div>
 </footer>
 
@@ -1411,7 +1411,7 @@ const DG=(()=>{
 </script>
 <script>
 let __repSink; // report cards removed in V4.28.0; old calculations write here and are discarded
-const APP_VERSION = '4.29.4';
+const APP_VERSION = '4.29.5';
 document.getElementById('hdrVer').textContent = 'V' + APP_VERSION;
 const STORAGE_KEY = 'massBikeV4_bikes';
 const INVOICE_COUNTER_KEY = 'massBikeV4_invoiceCounter';
@@ -1847,6 +1847,7 @@ function reportRange(type){
   return {type, from: type==='month' ? t.slice(0,8)+'01' : t, to: t};
 }
 function render(){
+  refreshDueReminder();
   if(reportFilter.type==='today' || reportFilter.type==='month') reportFilter = reportRange(reportFilter.type);
   bikes = loadBikes();
   try{ renderJafer(); }catch(e){ console.error(e); }
@@ -1939,7 +1940,7 @@ function render(){
     ? shownHistory.map(rentalCardHTML).join('')
     : (rentalFilter==='active' || rentalFilter==='long' ? '' : `<div class="empty"><span class="big">📋</span>No matching completed rentals</div>`);
 
-  // Reports / Dashboard கணக்கு: எல்லா returned rentals-உம். Rentals பக்க search / filter இதைப் பாதிக்கக் கூடாது (v4.29.4)
+  // Reports / Dashboard கணக்கு: எல்லா returned rentals-உம். Rentals பக்க search / filter இதைப் பாதிக்கக் கூடாது (v4.29.5)
   const history = rentals.filter(r=>r.status==='returned');
 
   // expenses
@@ -3562,6 +3563,7 @@ function openAddPaymentModal(rentalId){
   if(!r) return;
   document.getElementById('paymentRentalId').value = r.id;
   const _ret = r.status === 'returned';
+  if(_ret && !((r.balance||0) > 0.004)){ refreshDueReminder(); alert(`${r.customerName}: இந்த வாடகைக்குப் பாக்கி எதுவும் இல்லை.`); return; }   // பழைய பட்டியில் இருந்து இரண்டாம் முறை பணம் பதியக் கூடாது
   document.getElementById('paymentInfo').value = `${r.bikeName} · ${r.customerName}` + (_ret ? ` · Balance ₹${r.balance||0}` : '');
   document.getElementById('paymentAlreadyPaid').value = '₹' + roundMoney(totalPaidSoFar(r) + (_ret ? (r.received||0) : 0));
   document.getElementById('paymentAmount').value = (_ret && (r.balance||0) > 0) ? r.balance : '';
@@ -5295,12 +5297,10 @@ function getDueSummary(){
   return {longPending, serviceDue, currentBikes};
 }
 
-function checkDailyDueReminder(){
-  // app திறக்கும் ஒவ்வொரு முறையும் காட்டும் (Pending இருந்தால்)
-
+function dueReminderHTML(){
   const {longPending, serviceDue, currentBikes} = getDueSummary();
   const returnedPending = loadRentals().filter(r => r.status==='returned' && (r.balance||0) > 0);
-  if(longPending.length === 0 && serviceDue.length === 0 && returnedPending.length === 0) return;
+  if(longPending.length === 0 && serviceDue.length === 0 && returnedPending.length === 0) return '';
 
   let html = '';
   if(longPending.length){
@@ -5342,9 +5342,23 @@ function checkDailyDueReminder(){
     });
   }
 
+  return html;
+}
+function checkDailyDueReminder(){
+  // app திறக்கும் ஒவ்வொரு முறையும் காட்டும் (Pending இருந்தால்)
+  const html = dueReminderHTML();
+  if(!html) return;
   document.getElementById('dueReminderContent').innerHTML = html;
   document.getElementById('dueReminderOverlay').classList.remove('hide');
   try{ localStorage.setItem('massBikeV4_lastReminderDate', todayStr()); }catch(e){}
+}
+
+// பட்டி திறந்திருக்கும்போது பணம் / Service பதிந்தால் உடனே புதுப்பி; எதுவும் மீதி இல்லையென்றால் மூடு (render()-இல் இருந்து)
+function refreshDueReminder(){
+  const o = document.getElementById('dueReminderOverlay');
+  if(!o || o.classList.contains('hide')) return;
+  const html = dueReminderHTML();
+  if(html) document.getElementById('dueReminderContent').innerHTML = html; else closeDueReminder();
 }
 
 function closeDueReminder(){
